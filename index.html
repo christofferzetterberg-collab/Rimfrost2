@@ -215,6 +215,7 @@
   .plate.friend span{color:#7fc4ff} .plate.friend .hb i{background:#3fbf5a} .plate.friend.sel span{text-decoration:underline}
   #bigmap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,10,.55);z-index:4}
   #bigmap[hidden]{display:none}
+  #newver{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:100000;background:#1b2a33;color:#e8f4f8;border:1px solid #9fd6e8;border-radius:10px;padding:10px 16px;font:600 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer} #newver[hidden]{display:none}
   #bigmap .mbox{background:#10161b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
   #bigmap .mhead{display:flex;justify-content:space-between;gap:20px;align-items:baseline} #bigmap .mhead b{font-family:'Uncial Antiqua',serif;font-weight:400;font-size:20px;color:var(--frost)}
   #mapcv{display:block;border-radius:6px;background:#0a0806}
@@ -229,7 +230,7 @@
   #loadtxt{font:15px 'Alegreya Sans',sans-serif;color:var(--mute)}
 </style>
 <!-- VERSION: bump the ?v= numbers when the game changes, so browsers always load the newest files -->
-<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261119d", "./src/dungeon.js": "./src/dungeon.js?v=20261119d", "./src/dev.js": "./src/dev.js?v=20261119d", "./src/clock.js": "./src/clock.js?v=20261119d", "./src/coop.js": "./src/coop.js?v=20261119d", "./src/content.js": "./src/content.js?v=20261119d", "./src/engine.js": "./src/engine.js?v=20261119d", "./src/items.js": "./src/items.js?v=20261119d", "./src/keys.js": "./src/keys.js?v=20261119d", "./src/main.js": "./src/main.js?v=20261119d", "./src/models.js": "./src/models.js?v=20261119d", "./src/nav.js": "./src/nav.js?v=20261119d", "./src/quests.js": "./src/quests.js?v=20261119d", "./src/rimdata.js": "./src/rimdata.js?v=20261119d", "./src/state.js": "./src/state.js?v=20261119d", "./src/util.js": "./src/util.js?v=20261119d", "./src/world.js": "./src/world.js?v=20261119d", "./src/worlddata.js": "./src/worlddata.js?v=20261119d", "./src/mobs.js": "./src/mobs.js?v=20261119d", "./src/dgmech.js": "./src/dgmech.js?v=20261119d", "./src/avatar.js": "./src/avatar.js?v=20261119d", "./src/glb.js": "./src/glb.js?v=20261119d", "./src/beasts.js": "./src/beasts.js?v=20261119d", "./src/nature.js": "./src/nature.js?v=20261119d", "./src/buildings.js": "./src/buildings.js?v=20261119d", "./src/dgkit.js": "./src/dgkit.js?v=20261119d", "./src/account.js": "./src/account.js?v=20261119d" } }</script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261130b", "./src/dungeon.js": "./src/dungeon.js?v=20261130b", "./src/dev.js": "./src/dev.js?v=20261130b", "./src/clock.js": "./src/clock.js?v=20261130b", "./src/coop.js": "./src/coop.js?v=20261130b", "./src/content.js": "./src/content.js?v=20261130b", "./src/engine.js": "./src/engine.js?v=20261130b", "./src/items.js": "./src/items.js?v=20261130b", "./src/keys.js": "./src/keys.js?v=20261130b", "./src/main.js": "./src/main.js?v=20261130b", "./src/models.js": "./src/models.js?v=20261130b", "./src/nav.js": "./src/nav.js?v=20261130b", "./src/quests.js": "./src/quests.js?v=20261130b", "./src/rimdata.js": "./src/rimdata.js?v=20261130b", "./src/state.js": "./src/state.js?v=20261130b", "./src/util.js": "./src/util.js?v=20261130b", "./src/world.js": "./src/world.js?v=20261130b", "./src/worlddata.js": "./src/worlddata.js?v=20261130b", "./src/mobs.js": "./src/mobs.js?v=20261130b", "./src/dgmech.js": "./src/dgmech.js?v=20261130b", "./src/avatar.js": "./src/avatar.js?v=20261130b", "./src/glb.js": "./src/glb.js?v=20261130b", "./src/beasts.js": "./src/beasts.js?v=20261130b", "./src/nature.js": "./src/nature.js?v=20261130b", "./src/buildings.js": "./src/buildings.js?v=20261130b", "./src/dgkit.js": "./src/dgkit.js?v=20261130b", "./src/account.js": "./src/account.js?v=20261130b" } }</script>
 <script>
   // if something goes wrong while the game starts, show the error instead of a stuck loading screen
   addEventListener("error", e => { const l = document.getElementById("load"); if(l && !l.hidden) l.innerHTML = `<div style="font:15px sans-serif;color:#ff8a7a;max-width:640px;text-align:center">Rimfrost 2 could not start:<br><br>${e.message}<br><small>${(e.filename || "").split("/").pop()} line ${e.lineno}</small><br><br>Try reloading with Ctrl+F5 (Cmd+Shift+R on a Mac).</div>`; });
@@ -278,6 +279,16 @@
 <div id="petcast" hidden><i></i></div>
 <div id="rezask" hidden><span></span><button id="rezyes">Accept</button><button id="rezno" class="no">Decline</button></div>
 <div id="dead" hidden><div class="box"><h2>You are dead</h2><button id="revive">Release Spirit</button> <button id="wotd" hidden>Will of the Dead</button></div></div>
-<script type="module" src="./src/main.js?v=20261119d"></script>
+<script type="module" src="./src/main.js?v=20261130b"></script>
+<button id="newver" hidden>A new version of Rimfrost 2 is available – click to update</button>
+<script>
+// a newer version on the server: offer to load it (the version is the ?v= on main.js)
+(() => { const own = document.querySelector('script[src*="main.js?v="]'), mine = own && (own.getAttribute("src").match(/v=(\w+)/) || [])[1];
+  if(!mine || !location.protocol.startsWith("http")) return; const b = document.getElementById("newver"); let newest = null;
+  const check = () => fetch(location.pathname + "?check=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.text() : "")
+    .then(t => { const v = (t.match(/main\.js\?v=(\w+)/) || [])[1]; if(v && v !== mine){ newest = v; b.hidden = false; } }).catch(() => {});
+  b.onclick = () => { const u = new URL(location.href); u.searchParams.set("v", newest); location.replace(u); };   // a new address, so the browser cannot use its old copy
+  check(); setInterval(check, 5 * 60 * 1000); addEventListener("focus", check); })();
+</script>
 </body>
 </html>

@@ -1,5 +1,10 @@
 # Rimfrost 2 – Release notes
 
+## v0.53.1
+
+### New
+- **Update notice:** When a new version is available, a bar at the bottom of the screen says so. Click it to load the new version.
+
 ## v0.53.0
 
 ### New
