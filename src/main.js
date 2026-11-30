@@ -416,7 +416,11 @@ Object.assign(P, {x: SPAWN.x, z: SPAWN.z, rot: 0, walk: 0, dead: false});
 const $ = id => document.getElementById(id);
 const hud = $("hud");
 let now = 0;
-const floats = [];
+const floats = [], qbans = [];
+// quest item banner: shown over your character for a moment, newest at the bottom
+function qBanner(txt, done){ if(DEV.sim) return; const key = txt.replace(/ \d+\/\d+$/, ""), old = qbans.findIndex(b => b.key === key);   // the same item again: the banner shows the new count
+  if(old >= 0){ qbans[old].el.remove(); qbans.splice(old, 1); }
+  const d = document.createElement("div"); d.className = "qban" + (done ? " done" : ""); d.textContent = (done ? "✓ " : "") + txt; hud.appendChild(d); qbans.unshift({el: d, t: 0, key}); }
 function floatText(e, txt, color, big){ if(DEV.sim) return; const d = document.createElement("div"); d.className = "ft" + (big ? " big" : ""); d.textContent = txt; d.style.color = color; hud.appendChild(d);
   const h = (e.mesh || hero)?.userData.height || 2.2;
   floats.push({el: d, x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, y: height(e.x, e.z) + h + 0.2, t: 0}); }
@@ -1324,7 +1328,7 @@ function updRaceFx(dt){
 function refresh(){ if(!$("panel").hidden) renderPanel(); updTracker(); if(bagsOpen) renderBags(); if(lootM) renderLoot(); }
 // ---------------------------------------------------------------- inventory (B): a 16-slot backpack plus four bag slots, shown as a grid of slots
 // The items themselves live in S.cur.bag (stacks) and S.cur.gear (equipment); S.cur.inv only remembers which slot each one is in.
-let bagsOpen = false, invSure = null;
+let bagsOpen = false, invSure = null, invFlash = null;          // invFlash: the slot that just swapped gear {i, at}
 const KIND_NAME = {use: "Consumable", junk: "Junk", ore: "Trade good", herb: "Trade good", bag: "Bag"};
 function invTokens(){ const c = S.cur, out = []; for(const it of c.gear) out.push("g:" + it.id);
   for(const [k, n] of Object.entries(c.bag)) if(ITEMS[k] && n > 0){ const s = Math.ceil(n / stackMax(k)); for(let j = 0; j < s; j++) out.push("i:" + k + ":" + j); } return out; }
@@ -1346,9 +1350,10 @@ function renderBags(){
   h += `<div class="bb on" data-tipbag="pack">${itemImg("bag6").replace("<img", '<img style="filter:hue-rotate(-20deg) saturate(.6)"')}<b>${BACKPACK}</b></div>`;
   B.forEach((k, i) => { h += k ? `<div class="bb on" data-bag="${i}" data-tipbag="${i}" draggable="true">${itemImg(k)}<b>${ITEMS[k].slots}</b></div>` : `<div class="bb" data-bag="${i}" data-tipbag="${i}"></div>`; });
   h += `</div><div class="bgrid">`;
-  L.forEach((t, i) => { const over = i >= cap ? " over" : "";
-    if(!t){ h += `<div class="bs${over}" data-i="${i}"></div>`; return; }
-    if(t[0] === "g"){ const it = tokGear(t); h += `<div class="bs${over}" data-i="${i}" data-t="${t}" draggable="true">${gearImg(it)}</div>`; return; }
+  const fl = invFlash && performance.now() - invFlash.at < 1600 ? invFlash : null, flash = i => fl && fl.i === i ? ` flash" style="--fd:-${Math.round(performance.now() - fl.at)}ms` : "", eqd = i => fl && fl.i === i ? `<span class="eqd">Equipped</span>` : "";
+  L.forEach((t, i) => { const over = i >= cap ? " over" : "" + flash(i);
+    if(!t){ h += `<div class="bs${over}" data-i="${i}">${eqd(i)}</div>`; return; }
+    if(t[0] === "g"){ const it = tokGear(t); h += `<div class="bs${over}" data-i="${i}" data-t="${t}" draggable="true">${gearImg(it)}${eqd(i)}</div>`; return; }
     const {k, n} = tokItem(t); h += `<div class="bs${over}" data-i="${i}" data-t="${t}" draggable="true">${itemImg(k)}${n > 1 ? `<b>${n}</b>` : ""}</div>`; });
   h += `</div>`;
   if(used > cap) h += `<div class="bwarn">Your bags are over capacity. Sell or destroy ${used - cap} item${used - cap === 1 ? "" : "s"} to loot again.</div>`;
@@ -1362,7 +1367,9 @@ function renderBags(){
 // right-click: sell at a merchant, offer in a trade, otherwise use, equip or put on the bag
 function invUse(t){
   const vend = panelTab === "npc" && talkNpc && talkNpc.role === "vendor", trade = panelTab === "trade" && CO.TR.open;
-  if(t[0] === "g"){ const it = tokGear(t); if(!it) return; if(vend) Q.sellGear(it.id); else if(trade) CO.offerGear(it.id); else G.equipGear(it.id); }
+  if(t[0] === "g"){ const it = tokGear(t); if(!it) return; if(vend) Q.sellGear(it.id); else if(trade) CO.offerGear(it.id);
+    else { const c = S.cur, i = (c.inv || []).indexOf(t), old = c.eq[it.slot]; G.equipGear(it.id);      // what you took off goes into the same slot, which flashes
+      if(c.eq[it.slot] === it && i >= 0){ c.inv[i] = old ? "g:" + old.id : null; invFlash = {i, at: performance.now()}; } } }
   else { const {k, n} = tokItem(t), I = ITEMS[k];
     if(vend) Q.sellItem(k, n); else if(trade) CO.offerItem(k, n);
     else if(I.kind === "use") G.useItem(k); else if(I.kind === "bag") G.equipBag(k); else err("This item cannot be used"); }
@@ -1456,7 +1463,7 @@ CO.initCoop({scene, hud, log, err, save, floatText, lootChanged: m => { if(lootM
   leaveCrypt: () => exitDungeon(), respawnVis, novaVis: (m, t) => novaVis(m, t), zoneVis: (m, l) => zoneVis(m, l), bossSync: (m, f) => bossSync(m, f),
   someoneEnters: () => {}});
 K.setOnSave(() => save());
-Q.initQuests({shareExplore: CO.shareExplore, log, err, banner, save, refresh, buildBar, openPick, mobName: k => KINDS[k].name});
+Q.initQuests({shareExplore: CO.shareExplore, log, err, banner, qBanner, save, refresh, buildBar, openPick, mobName: k => KINDS[k].name});
 
 // ---------------------------------------------------------------- targeting
 const selRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({color: 0xff4a3a, transparent: true, opacity: 0.85, depthWrite: false}));
@@ -1901,6 +1908,9 @@ function updHUD(dt){
     if(was !== cover) document.body.classList.toggle("panelopen", cover); }
   for(const f of floats){ f.t += dt; const s = toScreen(f.x, f.y + f.t * 1.2, f.z); f.el.style.left = s.x + "px"; f.el.style.top = s.y + "px"; f.el.style.opacity = Math.min(1, 2.2 - f.t * 2); if(f.t > 1.1) f.el.remove(); }
   for(let i = floats.length - 1; i >= 0; i--) if(floats[i].t > 1.1) floats.splice(i, 1);
+  { const hh = hero ? hero.userData.height || 2.2 : 2.2, s = toScreen(P.x, height(P.x, P.z) + hh + 0.9, P.z);
+    qbans.forEach((b, i) => { b.t += dt; b.el.style.left = s.x + "px"; b.el.style.top = (s.y - i * 30 - Math.min(1, b.t * 6) * 8) + "px"; b.el.style.opacity = Math.min(1, b.t * 6, (3 - b.t) * 2); });
+    for(let i = qbans.length - 1; i >= 0; i--) if(qbans[i].t > 3 || i > 3){ qbans[i].el.remove(); qbans.splice(i, 1); } }
   if(bannerT > 0){ bannerT -= dt; if(bannerT <= 0) $("banner").style.opacity = 0; }
   hud.style.visibility = running ? "" : "hidden";
   if(!running) return;

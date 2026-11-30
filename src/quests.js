@@ -72,6 +72,8 @@ function exploreDone(q, i, place, by){ const s = qs()[q.id], sp = EXPLORE[place]
 // co-op: a friend near you found a place – it counts for you too
 export function friendExplored(place, by){ for(const q of QUESTS){ if(!qActive(q)) continue; const s = qs()[q.id];
   q.obj.forEach((o, i) => { if(o[0] === "explore" && o[1] === place && s.prog[i] < o[2]) exploreDone(q, i, place, by); }); } }
+// a quest item gained: a line in the log and a banner over your character with the progress
+function itemProgress(q, i, o){ const p = qProg(q, i); H.log(`${q.name}: ${objName(o)} ${p}/${o[2]}`, "#e6bd5c"); if(H.qBanner) H.qBanner(`${objName(o)} ${p}/${o[2]}`, p >= o[2]); progressLog(q); }
 function progressLog(q){ if(qReady(q)) H.log(`${q.name} completed. Return to ${npcById(qTurnInNpc(q)).name}.`, "#7be08a"); }
 // a monster died: count kills and roll quest loot
 export function questKill(kind, m){
@@ -80,7 +82,7 @@ export function questKill(kind, m){
       if(o[0] === "kill" && o[1] === kind && s.prog[i] < o[2]){ s.prog[i]++; H.log(`${q.name}: ${objName(o)} ${s.prog[i]}/${o[2]}`, "#e6bd5c"); progressLog(q); }
       if(o[0] === "loot" && o[3] === kind && (qb()[o[1]] || 0) + ((m && m.qloot && m.qloot[o[1]]) || 0) < o[2] && Math.random() < o[4]){
         if(m){ (m.qloot = m.qloot || {})[o[1]] = (m.qloot[o[1]] || 0) + 1; }                   // quest items wait on the corpse (only for you)
-        else { qb()[o[1]] = (qb()[o[1]] || 0) + 1; H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }
+        else { qb()[o[1]] = (qb()[o[1]] || 0) + 1; itemProgress(q, i, o); } }
     }); }
   H.refresh();
 }
@@ -108,10 +110,10 @@ export const needsQItem = item => QUESTS.some(q => qActive(q) && q.obj.some(o =>
 // a quest item looted from a corpse
 export function lootQItem(m, k){ const n = (m.qloot && m.qloot[k]) || 0; if(!n) return; delete m.qloot[k];
   qb()[k] = (qb()[k] || 0) + n; H.log(`You receive loot: [${QITEMS[k].name}]${n > 1 ? " ×" + n : ""}.`, "#e6bd5c");
-  for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "loot" && o[1] === k){ H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }); }
+  for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "loot" && o[1] === k) itemProgress(q, i, o); }); }
   H.save(); H.refresh(); }
 export function gotQItem(item){ qb()[item] = (qb()[item] || 0) + 1;
-  for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "collect" && o[1] === item){ H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }); }
+  for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "collect" && o[1] === item) itemProgress(q, i, o); }); }
   H.save(); H.refresh(); }
 
 // ---------------------------------------------------------------- the trainer

@@ -4,6 +4,13 @@
 
 ### New
 - **Update notice:** When a new version is available, a bar at the bottom of the screen says so. Click it to load the new version.
+- **Quest items:** A banner over your character shows the item and your progress, for example "Meadow Bloom 4/5".
+- **Channeling:** Spells that work on a target show a beam between you and it: Drain Life, Health Funnel and Mend Pet.
+- **Area heals:** While channeling Tranquility or Divine Hymn, a glowing circle shows the area that is healed.
+- In co-op, friends see beams and heal circles too.
+
+### Changed
+- **Equipping from bags:** The bag slot glows and shows "Equipped". The item you took off goes into the same slot.
 
 ## v0.53.0
 

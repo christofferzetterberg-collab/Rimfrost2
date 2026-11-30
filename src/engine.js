@@ -653,7 +653,47 @@ export function zone(x, y, r, dur, dmg, school, ab, slows){
   if(CO.isMe()) CO.sendVfx({k: "z", x: +cx.toFixed(2), z: +cz.toFixed(2), r, d: dur, c: SCHOOL_COLOR[school] || "#fff"});
 }
 function kill(o){ scene.remove(o.m); if(o.kind === "ring" || o.kind === "slash"){ o.m.geometry.dispose(); o.m.material.dispose(); } o.done = true; }
+// while someone channels: a beam to whoever the spell works on (Drain Life, Health Funnel, Mend Pet), or a glowing circle on the ground where an area heal works.
+// Drawn for you and for your friends in co-op (they send what they channel with their state).
+const CH = new Map(), beamGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); let chT = 0;
+beamGeo.translate(0, 0.5, 0); beamGeo.rotateX(Math.PI / 2);
+// what you channel, for your friends: the spell and who it works on (a monster's number, or "p" for your pet)
+export function myChannel(){ const c = P.casting && P.casting.channel ? P.casting : null, a = c && AB[c.id]; if(!a) return null;
+  if(a.area) return {id: c.id}; if(a.tgt === "enemy" && c.t && c.t.nid != null) return {id: c.id, n: c.t.nid}; if((c.id === "mendpet" || c.id === "healthfunnel") && pet && !pet.dead) return {id: c.id, n: "p"}; return null; }
+function chanFor(key, from, a, to, dt){
+  let F = CH.get(key); if(!F) CH.set(key, F = {beam: null, area: null, spark: 0, seen: 0}); F.seen = chT;
+  const col = SCHOOL_COLOR[a.school] || "#fff";
+  if(to && !to.dead && !a.area){
+    if(!F.beam || F.beam.userData.col !== col){ if(F.beam){ scene.remove(F.beam); F.beam.traverse(o => o.material && o.material.dispose()); }
+      const g = new THREE.Group(), mk = (r, op) => { const m = new THREE.Mesh(beamGeo, gmat(col).clone()); m.material.opacity = op; m.material.depthWrite = false; m.material.side = THREE.DoubleSide; m.scale.set(r, r, 1); g.add(m); return m; };
+      g.userData = {col, core: mk(0.035, 0.95), halo: mk(0.12, 0.3), orbs: [0, 1, 2, 3].map(() => { const o = new THREE.Mesh(sphereGeo, gmat(col)); o.scale.setScalar(0.09); g.add(o); return o; })}; F.beam = g; scene.add(g); }
+    const g = F.beam, U = g.userData, ax = from.x + Math.sin(from.rot) * 0.4, az = from.z + Math.cos(from.rot) * 0.4, ay = height(from.x, from.z) + 1.35, bx = to.x, bz = to.z, by = height(bx, bz) + Math.max(0.7, ((to.mesh && to.mesh.userData.height) || 1.6) * 0.6);
+    const L = Math.hypot(bx - ax, by - ay, bz - az); g.position.set(ax, ay, az); g.lookAt(bx, by, bz); U.core.scale.z = U.halo.scale.z = L;
+    const pulse = 1 + Math.sin(chT * 9) * 0.25; U.halo.scale.x = U.halo.scale.y = 0.12 * pulse; g.visible = true;
+    const back = a.tgt === "enemy";                                                  // life flows from the enemy to the caster; to the pet otherwise
+    U.orbs.forEach((o, i) => { let f = (chT * 0.9 + i / 4) % 1; if(back) f = 1 - f; o.position.set(Math.sin(chT * 7 + i * 2) * 0.06, Math.cos(chT * 6 + i) * 0.06, f * L); }); }
+  else if(F.beam) F.beam.visible = false;
+  if(a.area){ const r = a.area / PXU;
+    if(!F.area || F.area.userData.col !== col){ if(F.area){ scene.remove(F.area); F.area.traverse(o => o.material && o.material.dispose()); }
+      const g = new THREE.Group(), disc = new THREE.RingGeometry(0.001, 1, 48, 8), edge = new THREE.RingGeometry(0.94, 1, 48, 1); disc.rotateX(-Math.PI / 2); edge.rotateX(-Math.PI / 2);
+      const dm = new THREE.Mesh(disc, gmat(col).clone()), em = new THREE.Mesh(edge, gmat(col).clone()); for(const m of [dm, em]){ m.material.depthWrite = false; m.material.side = THREE.DoubleSide; g.add(m); }
+      g.userData = {col, dm, em}; F.area = g; scene.add(g); }
+    const g = F.area, y0 = height(from.x, from.z), at = from.x.toFixed(2) + "," + from.z.toFixed(2); g.visible = true; g.position.set(from.x, y0, from.z); g.scale.set(r, 1, r);
+    if(g.userData.at !== at){ g.userData.at = at;                                   // follow the ground under the circle
+      for(const m of [g.userData.dm, g.userData.em]){ const pa = m.geometry.attributes.position; for(let k = 0; k < pa.count; k++) pa.setY(k, height(from.x + pa.getX(k) * r, from.z + pa.getZ(k) * r) - y0 + 0.16); pa.needsUpdate = true; } }
+    g.userData.dm.material.opacity = 0.14 + Math.sin(chT * 3) * 0.05; g.userData.em.material.opacity = 0.55 + Math.sin(chT * 3) * 0.2;
+    if((F.spark -= dt) <= 0){ F.spark = 0.25; const an = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * 0.9; burst((from.x + Math.cos(an) * d) * PXU, (from.z + Math.sin(an) * d) * PXU, col, 2); } }
+  else if(F.area) F.area.visible = false;
+}
+function chanFx(dt){ chT += dt;
+  const c = P.casting && P.casting.channel ? P.casting : null, a = c && AB[c.id];
+  if(a) chanFor("me", P, a, a.tgt === "enemy" ? c.t : (c.id === "mendpet" || c.id === "healthfunnel") ? pet : null, dt);
+  for(const r of Object.values(CO.COOP.remotes)){ const ch = r.ch, ra = ch && AB[ch.id]; if(!ra || r.dead || !CO.sameRegion(r, P)) continue;
+    chanFor(r.id, r, ra, ch.n === "p" ? r.petObj : ch.n != null ? mobs[ch.n] : null, dt); }
+  for(const F of CH.values()) if(F.seen !== chT){ if(F.beam) F.beam.visible = false; if(F.area) F.area.visible = false; }   // nobody channels it any more
+}
 export function updFx(dt){
+  chanFx(dt);
   for(const o of fx){
     if(o.kind === "proj"){ const t = o.t, tx = t.x, tz = t.z, ty = height(tx, tz) + 1;
       const dx = tx - o.m.position.x, dy = ty - o.m.position.y, dz = tz - o.m.position.z, d = Math.hypot(dx, dy, dz);

@@ -72,6 +72,8 @@
   .plate.q span::before{content:"\2726  ";color:#ffd84a} .plate.q .hb{box-shadow:0 0 0 1px #ffd84a}
   .ft{position:absolute;transform:translate(-50%,-50%);font:800 16px 'Alegreya Sans';text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
   .ft.big{font-size:22px}
+  .qban{position:absolute;transform:translate(-50%,-100%);padding:4px 14px;background:linear-gradient(rgba(42,32,12,.92),rgba(24,18,8,.92));border:1px solid #c9a24a;border-radius:6px;color:#ffe08a;font:800 16px 'Alegreya Sans';white-space:nowrap;text-shadow:0 1px 2px #000;box-shadow:0 2px 10px rgba(0,0,0,.5);pointer-events:none}
+  .qban.done{color:#a8f08a;border-color:#6fbf5a}
   #dead{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,46,52,.5);backdrop-filter:grayscale(1);z-index:4}
   #dead[hidden]{display:none}
   #ghostbar{position:fixed;bottom:200px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid #9fd6ff;border-radius:8px;padding:8px 14px;z-index:4;font-size:14px;color:#dff4ff;display:flex;gap:10px;align-items:center;white-space:nowrap}
@@ -103,11 +105,13 @@
   #bagbar{display:flex;gap:4px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
   #bagbar .bb{width:34px;height:34px;border:1px dashed #3a4a54;border-radius:5px;position:relative;background:#0d1216} #bagbar .bb.on{border-style:solid}
   #bagbar .bb img{width:100%;height:100%;display:block;border-radius:4px} #bagbar .bb b{position:absolute;right:2px;bottom:0;font:800 11px 'Alegreya Sans';text-shadow:0 1px 2px #000}
-  .bgrid{display:grid;grid-template-columns:repeat(8,40px);gap:4px;max-height:52vh;overflow-y:auto}
+  .bgrid{display:grid;grid-template-columns:repeat(8,40px);gap:4px;max-height:52vh;overflow-y:auto;padding:6px 8px 12px;margin:-6px -8px -12px}
   .bs{width:40px;height:40px;box-sizing:border-box;border:1px solid #2c3a43;border-radius:5px;background:#0d1216;position:relative;cursor:pointer}
   .bs img{width:100%;height:100%;box-sizing:border-box;border:2px solid #2c3a43;border-radius:4px;display:block} .bs:hover{outline:1px solid #ffd36b}
   .bs b{position:absolute;right:3px;bottom:1px;font:800 12.5px 'Alegreya Sans';text-shadow:0 1px 2px #000,0 0 2px #000;pointer-events:none}
   .bs.over{border-color:#a03a32;background:#2a1212}
+  .bs.flash{animation:bsflash 1.6s ease-out var(--fd,0ms) both} @keyframes bsflash{0%,25%{box-shadow:0 0 0 2px #ffd36b,0 0 16px 5px rgba(255,211,107,.85);background:#5a4414}100%{box-shadow:0 0 0 0 rgba(255,211,107,0);background:#0d1216}}
+  .bs .eqd{position:absolute;left:-8px;right:-8px;bottom:-14px;font:700 9.5px system-ui,sans-serif;color:#ffd36b;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;z-index:2;animation:eqfade 1.6s ease-in var(--fd,0ms) both} @keyframes eqfade{0%,60%{opacity:1}100%{opacity:0}}
   .bwarn{color:#ff8a7a;font-size:12px;margin-top:6px;max-width:350px} .bq{font-size:12px;margin-top:6px;max-width:350px;line-height:1.6} .bq span:not(.muted){display:inline-block;background:#1c1a10;border:1px solid #5a4a20;color:#ffe08a;border-radius:4px;padding:0 5px;margin:0 3px 2px 0}
   .bsure{font-size:13px;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #bags .bf{display:flex;gap:8px;align-items:center;margin-top:8px} #bags .bf span{margin-right:auto;color:#ffd36b}
@@ -230,7 +234,7 @@
   #loadtxt{font:15px 'Alegreya Sans',sans-serif;color:var(--mute)}
 </style>
 <!-- VERSION: bump the ?v= numbers when the game changes, so browsers always load the newest files -->
-<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261130b", "./src/dungeon.js": "./src/dungeon.js?v=20261130b", "./src/dev.js": "./src/dev.js?v=20261130b", "./src/clock.js": "./src/clock.js?v=20261130b", "./src/coop.js": "./src/coop.js?v=20261130b", "./src/content.js": "./src/content.js?v=20261130b", "./src/engine.js": "./src/engine.js?v=20261130b", "./src/items.js": "./src/items.js?v=20261130b", "./src/keys.js": "./src/keys.js?v=20261130b", "./src/main.js": "./src/main.js?v=20261130b", "./src/models.js": "./src/models.js?v=20261130b", "./src/nav.js": "./src/nav.js?v=20261130b", "./src/quests.js": "./src/quests.js?v=20261130b", "./src/rimdata.js": "./src/rimdata.js?v=20261130b", "./src/state.js": "./src/state.js?v=20261130b", "./src/util.js": "./src/util.js?v=20261130b", "./src/world.js": "./src/world.js?v=20261130b", "./src/worlddata.js": "./src/worlddata.js?v=20261130b", "./src/mobs.js": "./src/mobs.js?v=20261130b", "./src/dgmech.js": "./src/dgmech.js?v=20261130b", "./src/avatar.js": "./src/avatar.js?v=20261130b", "./src/glb.js": "./src/glb.js?v=20261130b", "./src/beasts.js": "./src/beasts.js?v=20261130b", "./src/nature.js": "./src/nature.js?v=20261130b", "./src/buildings.js": "./src/buildings.js?v=20261130b", "./src/dgkit.js": "./src/dgkit.js?v=20261130b", "./src/account.js": "./src/account.js?v=20261130b" } }</script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261130e", "./src/dungeon.js": "./src/dungeon.js?v=20261130e", "./src/dev.js": "./src/dev.js?v=20261130e", "./src/clock.js": "./src/clock.js?v=20261130e", "./src/coop.js": "./src/coop.js?v=20261130e", "./src/content.js": "./src/content.js?v=20261130e", "./src/engine.js": "./src/engine.js?v=20261130e", "./src/items.js": "./src/items.js?v=20261130e", "./src/keys.js": "./src/keys.js?v=20261130e", "./src/main.js": "./src/main.js?v=20261130e", "./src/models.js": "./src/models.js?v=20261130e", "./src/nav.js": "./src/nav.js?v=20261130e", "./src/quests.js": "./src/quests.js?v=20261130e", "./src/rimdata.js": "./src/rimdata.js?v=20261130e", "./src/state.js": "./src/state.js?v=20261130e", "./src/util.js": "./src/util.js?v=20261130e", "./src/world.js": "./src/world.js?v=20261130e", "./src/worlddata.js": "./src/worlddata.js?v=20261130e", "./src/mobs.js": "./src/mobs.js?v=20261130e", "./src/dgmech.js": "./src/dgmech.js?v=20261130e", "./src/avatar.js": "./src/avatar.js?v=20261130e", "./src/glb.js": "./src/glb.js?v=20261130e", "./src/beasts.js": "./src/beasts.js?v=20261130e", "./src/nature.js": "./src/nature.js?v=20261130e", "./src/buildings.js": "./src/buildings.js?v=20261130e", "./src/dgkit.js": "./src/dgkit.js?v=20261130e", "./src/account.js": "./src/account.js?v=20261130e" } }</script>
 <script>
   // if something goes wrong while the game starts, show the error instead of a stuck loading screen
   addEventListener("error", e => { const l = document.getElementById("load"); if(l && !l.hidden) l.innerHTML = `<div style="font:15px sans-serif;color:#ff8a7a;max-width:640px;text-align:center">Rimfrost 2 could not start:<br><br>${e.message}<br><small>${(e.filename || "").split("/").pop()} line ${e.lineno}</small><br><br>Try reloading with Ctrl+F5 (Cmd+Shift+R on a Mac).</div>`; });
@@ -279,7 +283,7 @@
 <div id="petcast" hidden><i></i></div>
 <div id="rezask" hidden><span></span><button id="rezyes">Accept</button><button id="rezno" class="no">Decline</button></div>
 <div id="dead" hidden><div class="box"><h2>You are dead</h2><button id="revive">Release Spirit</button> <button id="wotd" hidden>Will of the Dead</button></div></div>
-<script type="module" src="./src/main.js?v=20261130b"></script>
+<script type="module" src="./src/main.js?v=20261130e"></script>
 <button id="newver" hidden>A new version of Rimfrost 2 is available – click to update</button>
 <script>
 // a newer version on the server: offer to load it (the version is the ?v= on main.js)
