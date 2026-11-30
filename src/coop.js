@@ -87,6 +87,9 @@ function data(c, d){
   if(d.t === "op"){ if(COOP.role === "host") hostOp(d); return; }
   if(d.t === "phit"){ if(d.to === myId()) G.petDamage(d.dmg, mobByNid(d.nid)); else if(COOP.role === "host") sendTo(d.to, d); return; }
   if(d.t === "hit"){ if(d.to === myId()) G.playerDamage(d.dmg, mobByNid(d.nid), d.kind); else if(COOP.role === "host") sendTo(d.to, d); return; }
+  if(d.t === "loot"){ if(COOP.role === "guest"){ const m = mobByNid(d.nid); if(m){ m.loot = d.loot; m.lootIds = d.ids; H.lootChanged(m); } } return; }
+  if(d.t === "take"){ if(COOP.role === "host"){ const m = mobByNid(d.nid); if(m) hostTake(m, d.what, d.id); } return; }
+  if(d.t === "give"){ if(d.to === myId()) G.receiveLoot(d.give, d.from); else if(COOP.role === "host") sendTo(d.to, d); return; }
   if(d.t === "kill"){ if(d.to && d.to.includes(myId())){ const m = mobByNid(d.nid); if(m) G.killRewards(m, d.n); } return; }
   if(d.t === "mobs"){ if(COOP.role === "guest") applyMobs(d.m); return; }
   if(d.t === "fx"){ if(d.to === myId()) receiveFx(d); else if(COOP.role === "host") sendTo(d.to, d); return; }
@@ -266,6 +269,33 @@ export function killShare(m){ if(!coopMob(m) || COOP.role !== "host") return 1;
   return meIn ? n : 0; }
 // ---------------------------------------------------------------- dungeon loot: elites and bosses drop ONE piece of gear for the group, and everyone rolls Need / Greed / Pass
 const ROLLS = {};                    // (host) open rolls: rid → {item, ids, answers, t}
+// ---------------------------------------------------------------- corpse loot: one shared pile per corpse. In co-op the host makes it and decides who gets what;
+// equipment of Uncommon (green) quality or better is rolled for (Need / Greed / Pass) when more than one player shares the kill
+const lootIdsFor = m => { if(!coopMob(m)) return [myId()]; const inC = reg(m.x), near = e => reg(e.x) === inC && (inC || Math.hypot(e.x - m.x, e.z - m.z) < 65);
+  return [...(!P.dead && near(P) ? [myId()] : []), ...Object.values(COOP.remotes).filter(r => !r.dead && near(r)).map(r => r.id)]; };
+const sendLoot = m => { if(coopMob(m)) broadcast({t: "loot", nid: m.nid, loot: m.loot, ids: m.lootIds}); H.lootChanged(m); };
+export function makeLoot(m){
+  if(coopMob(m) && COOP.role !== "host") return;                                            // guests get the pile from the host
+  const L = G.rollLoot(m), ids = lootIdsFor(m); m.loot = L; m.lootIds = ids;
+  if(ids.length > 1) for(const it of L.gear.filter(it => it.q >= 2)){ L.gear = L.gear.filter(x => x !== it); startRoll(it, ids, m.name); }
+  sendLoot(m); }
+export const canLoot = m => !!(m && m.dead && m.loot && (m.lootIds || []).includes(myId()));
+// take something from a corpse: ["gold"], ["item", key] or ["gear", id]
+export function takeLoot(m, what){
+  if(!canLoot(m)) return false;
+  if(!G.lootFits(m.loot, what)){ H.err("Your bags are full"); return false; }
+  if(coopMob(m) && COOP.role === "guest"){ broadcast({t: "take", nid: m.nid, what, id: myId()}); return true; }   // the host decides who gets it
+  hostTake(m, what, myId()); return true; }
+function hostTake(m, what, id){ const L = m.loot; if(!L || !m.dead) return; const give = g => { if(id === myId()) G.receiveLoot(g, m.name); else sendTo(id, {t: "give", to: id, give: g, from: m.name}); };
+  if(what[0] === "gold" && L.gold){ const ids = (m.lootIds || [id]).filter(i => i === myId() || COOP.remotes[i]), n = Math.max(1, ids.length), each = Math.floor(L.gold / n), rest = L.gold - each * n; L.gold = 0;   // gold is shared by everyone who shared the kill
+    for(const i of ids){ const g = each + (i === id ? rest : 0); if(!g) continue; if(i === myId()) G.receiveLoot({gold: g}, m.name); else sendTo(i, {t: "give", to: i, give: {gold: g}, from: m.name}); }
+    if(!ids.includes(id)) give({gold: each + rest}); }
+  else if(what[0] === "item" && L.items[what[1]]){ give({item: what[1], n: L.items[what[1]]}); delete L.items[what[1]]; }
+  else if(what[0] === "gear"){ const it = L.gear.find(x => x.id === what[1]); if(it){ L.gear = L.gear.filter(x => x !== it); give({gear: it}); } }
+  sendLoot(m); }
+function startRoll(item, ids, from){
+  const rid = "r" + Date.now() + Math.random().toString(36).slice(2, 6), msg = {t: "roll", rid, item, ids, from, names: Object.fromEntries(ids.map(id => [id, id === myId() ? S.cur.name : (COOP.remotes[id] || {}).name]))};
+  ROLLS[rid] = {item, ids, answers: {}, t: performance.now(), from, names: msg.names}; broadcast(msg); if(ids.includes(myId())) H.rollShow(msg); }
 export function dungeonLoot(m){
   const elite = m.boss ? "boss" : "elite";
   let ids;
@@ -275,9 +305,8 @@ export function dungeonLoot(m){
   if(!ids.length) return;
   const clsOf = id => id === myId() ? S.cur.cls : (COOP.remotes[id] || {}).cls, cls = clsOf(ids[Math.floor(Math.random() * ids.length)]);
   const item = makeGear({q: rollQuality(elite), il: m.lvl, cls});
-  if(ids.length === 1){ if(ids[0] === myId()) G.gainGear(item, `${m.name} dropped`); else rollResult(sendResult({rid: "r" + Date.now(), item, winner: ids[0], rolls: [[ids[0], "solo", 0]], from: m.name})); return; }
-  const rid = "r" + Date.now() + Math.random().toString(36).slice(2, 6), msg = {t: "roll", rid, item, ids, from: m.name, names: Object.fromEntries(ids.map(id => [id, id === myId() ? S.cur.name : (COOP.remotes[id] || {}).name]))};
-  ROLLS[rid] = {item, ids, answers: {}, t: performance.now(), from: m.name, names: msg.names}; broadcast(msg); if(ids.includes(myId())) H.rollShow(msg); }
+  if(ids.length === 1){ if(!m.loot){ m.loot = {gold: 0, items: {}, gear: []}; m.lootIds = ids; } m.loot.gear.push(item); sendLoot(m); return; }   // alone: it lies on the corpse
+  startRoll(item, ids, m.name); }
 // your choice: "need", "greed" or "pass"
 export function rollChoose(rid, ch){ if(COOP.role === "host" || !on()) rollAnswer(rid, myId(), ch); else broadcast({t: "rollc", rid, id: myId(), ch}); }
 function rollAnswer(rid, id, ch){ const R = ROLLS[rid]; if(!R || !R.ids.includes(id) || R.answers[id]) return; R.answers[id] = ch; if(R.ids.every(i => R.answers[i])) resolveRoll(rid); }
@@ -445,7 +474,7 @@ export function unofferGear(id){ TR.mine.gear = TR.mine.gear.filter(x => x.id !=
 export function offerItem(k, n){ const have = S.cur.bag[k] || 0, cur = TR.mine.items[k] || 0, v = Math.max(0, Math.min(have, cur + n)); if(v) TR.mine.items[k] = v; else delete TR.mine.items[k]; sendOffer(); }
 export function offerGold(v){ TR.mine.gold = Math.max(0, Math.min(S.cur.gold, Math.floor(+v || 0))); sendOffer(); }
 export function acceptTrade(){ if(!TR.open) return;
-  const room = 30 - S.cur.gear.length + TR.mine.gear.length; if(TR.theirs.gear.length > room) return H.err("Your bag does not have room for that");
+  const room = G.freeSlots() + TR.mine.gear.length; if(TR.theirs.gear.length + Object.keys(TR.theirs.items).length > room) return H.err("Your bags do not have room for that");
   TR.myOk = true; tsend(TR.with, "ok"); if(TR.theirOk) finishTrade(); refresh(); }
 function finishTrade(){
   const c = S.cur, mine = TR.mine, theirs = TR.theirs, name = TR.name;

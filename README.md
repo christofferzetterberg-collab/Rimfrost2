@@ -16,7 +16,8 @@ Every character has its own keys, changed in **Key bindings (K)**. The defaults:
 - **Mouse:** left click targets (a monster or a friend; clicking the ground clears it) · right click attacks, talks to people and picks things up · hold the right button and move the mouse to turn the camera · wheel (or − / =) zooms
 - **Target:** Tab · **Attack:** T · **Talk / pick up:** F when close
 - **Action bars:** 1 – 0 and Shift+1 – 0 · arrange them in the **Spellbook (P)** by dragging
-- **Quests / Character / Bag / Talents:** L / C / B / N · **Rest:** X · **Potions:** H health, G mana
+- **Quests / Character / Bags / Talents:** L / C / B / N · **Rest:** X · **Potions:** H health, G mana
+- **Loot:** right-click a glowing corpse · Shift+right-click loots everything
 - **World map:** M · **Mount:** Y (after learning Riding at level 20 in Rimhaven)
 - **Hunter pet:** Ctrl+1 attack · Ctrl+2 follow · Ctrl+3 / Ctrl+4 switch the pet's skills on or off
 - **Druid forms:** Ctrl+1 Bear · Ctrl+2 Wolf · Ctrl+3 Travel Form

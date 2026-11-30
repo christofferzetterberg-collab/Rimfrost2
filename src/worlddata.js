@@ -30,7 +30,7 @@ export const ZONES = {
 export const SEA = {n: 250, s: 300};
 // Towns and camps (safe places). kind: town = a village, camp = a small camp, city = Rimhaven.
 export const HUBS = {
-  frostvik:     {name: "Frostwick", tx: 48, ty: 148, r: 7, kind: "town", race: "human"},
+  frostvik:     {name: "Frostwick", tx: 48, ty: 148, r: 15, kind: "town", race: "human"},
   holgerstuga:  {name: "Forester's Cabin", tx: 108, ty: 172, r: 4, kind: "camp"},
   lovhem:       {name: "Leafhome", tx: 60, ty: 48, r: 7, kind: "town", race: "elf"},
   manglanta:    {name: "Moonglade", tx: 124, ty: 92, r: 4, kind: "camp"},

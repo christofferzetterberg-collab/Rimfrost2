@@ -19,10 +19,14 @@ export const LOOKS = {
 };
 export const PROPS = ["barrel", "crate_A_big", "crate_open", "haybale", "sack", "wheelbarrow", "resource_lumber", "bucket_water", "trough", "weaponrack"];
 const EXTRA = ["wall_straight", b("tower_A", "blue"), "ship_blue_accent", b("docks", "red"), "boat", b("well", "blue")];
+// the town kit: extra buildings and details for the redesigned towns
+export const TOWNKIT = [b("windmill", "red"), b("windmill", "blue"), b("lumbermill", "blue"), b("market", "red"), b("barracks", "blue"), b("archeryrange", "blue"), b("well", "red"),
+  "building_grain", "building_scaffolding", "building_stage_A", "building_stage_B", "building_stage_C", "fence_wood_straight", "fence_wood_straight_gate", "fence_stone_straight",
+  "flag_blue", "flag_red", "crate_B_big", "crate_long_A", "crate_A_small", "pallet", "target", "tent", "resource_stone", "ladder", "bucket_arrows"];
 const assets = {}; let READY = false;
 export const buildingsReady = () => READY;
 export async function preloadBuildings(){
-  const names = [...new Set([...Object.values(LOOKS).flat(), ...PROPS, ...EXTRA])];
+  const names = [...new Set([...Object.values(LOOKS).flat(), ...PROPS, ...EXTRA, ...TOWNKIT])];
   const got = await Promise.all(names.map(n => load(A + n + ".gltf").catch(() => null)));
   names.forEach((n, i) => { if(got[i]) assets[n] = got[i]; }); READY = names.every(n => assets[n]);
 }

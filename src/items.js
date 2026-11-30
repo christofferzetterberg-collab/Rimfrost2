@@ -27,8 +27,18 @@ export const ITEMS = {
   fang:{name:"Wolf Fang", sell:2, kind:"junk"}, foxpelt:{name:"Fox Pelt", sell:2, kind:"junk"}, jackalpelt:{name:"Jackal Pelt", sell:2, kind:"junk"},
   harepelt:{name:"Hare Pelt", sell:1, kind:"junk"}, deerhide:{name:"Deer Hide", sell:2, kind:"junk"}, antler:{name:"Stag Antler", sell:4, kind:"junk"},
   bearfur:{name:"Bearskin", sell:5, kind:"junk"}, stinger:{name:"Scorpion Stinger", sell:2, kind:"junk"}, thornspike:{name:"Thorn Spike", sell:1, kind:"junk"},
-  glowdust:{name:"Wisp Dust", sell:2, kind:"junk"}, candle:{name:"Kobold Candle", sell:2, kind:"junk"}, shell:{name:"Stone Beetle Shell", sell:2, kind:"junk"}, rattail:{name:"Rat Tail", sell:1, kind:"junk"}, goblinear:{name:"Goblin Ear", sell:6, kind:"junk"}, scale:{name:"Dragon Scale", sell:20, kind:"junk"}, stonewing:{name:"Stone Wing", sell:14, kind:"junk"}, heart:{name:"The Giant's Frozen Heart", sell:300, kind:"junk"}, lantern:{name:"Overseer's Lantern", sell:140, kind:"junk"}
+  glowdust:{name:"Wisp Dust", sell:2, kind:"junk"}, candle:{name:"Kobold Candle", sell:2, kind:"junk"}, shell:{name:"Stone Beetle Shell", sell:2, kind:"junk"}, rattail:{name:"Rat Tail", sell:1, kind:"junk"}, goblinear:{name:"Goblin Ear", sell:6, kind:"junk"}, scale:{name:"Dragon Scale", sell:20, kind:"junk"}, stonewing:{name:"Stone Wing", sell:14, kind:"junk"}, heart:{name:"The Giant's Frozen Heart", sell:300, kind:"junk"}, lantern:{name:"Overseer's Lantern", sell:140, kind:"junk"},
+  // bags: each one adds slots to your inventory when placed in one of the four bag slots
+  bag6:{name:"Linen Pouch", sell:4, kind:"bag", slots:6, desc:"A 6-slot bag."}, bag8:{name:"Leather Satchel", sell:15, kind:"bag", slots:8, desc:"An 8-slot bag."},
+  bag10:{name:"Woolen Bag", sell:45, kind:"bag", slots:10, desc:"A 10-slot bag."}, bag12:{name:"Traveler's Pack", sell:110, kind:"bag", slots:12, desc:"A 12-slot bag."},
+  bag14:{name:"Mageweave Bag", sell:220, kind:"bag", slots:14, desc:"A 14-slot bag."}, bag16:{name:"Runecloth Bag", sell:400, kind:"bag", slots:16, desc:"A 16-slot bag."}
 };
+// inventory: the backpack has 16 slots, and four bag slots add more. Items of the same kind stack (bags do not).
+export const BACKPACK = 16, BAG_SLOTS = 4;
+export const stackMax = k => ITEMS[k] && ITEMS[k].kind === "bag" ? 1 : 20;
+// a bag that drops from a monster: rarely from people, more often from elites and bosses; bigger at higher levels
+export function rollBag(m){ const ch = m.boss ? 0.15 : m.elite ? 0.06 : 0.006; if(Math.random() >= ch) return null;
+  const pool = m.lvl < 10 ? ["bag6", "bag8"] : m.lvl < 20 ? ["bag8", "bag10", "bag12"] : ["bag12", "bag14", "bag16"]; return pool[Math.floor(Math.random() * pool.length)]; }
 // what each monster can drop (besides gold and gear): [item, chance]
 export const LOOT = {
   tidecrab:[["crabshell",0.4]], coaststalker:[["pelt",0.35],["fang",0.2]], corsair:[["doubloon",0.35]], blackwake:[["doubloon",1]],

@@ -315,6 +315,11 @@ Numbered so we can refer to them. Tick them off as they get done.
 - [x] Lower racial bonuses: Human +5% XP, Orc +3% damage, Elf +3% dodge, Dwarf +8% health, Undead faster regeneration
 - [x] A racial ability for each race with its own visual effect: Sprint (Human), Bloodrage (Orc), Shadowmeld (Elf), Stoneform (Dwarf), Will of the Dead (Undead)
 
+### Stage 12 – bags and corpse loot
+- [x] Bag window with a 16-slot backpack and 4 bag slots; bags of 6, 8 and 10 slots from goods merchants, 6–16 from monsters
+- [x] Loot window on corpses (right-click; Shift+right-click loots all); corpses with loot glow
+- [x] Co-op: shared loot, gold split, Need / Greed / Pass for Uncommon (green) gear or better
+
 ## Planned
 
 ### Expansion – the southern continent (levels 30–40)

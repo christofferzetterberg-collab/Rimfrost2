@@ -120,7 +120,7 @@ export function placeName(x, z){ const h = hubAt(x, z); if(h) return h.name; con
 // what the ground is made of, for colour
 export function ground(x, z){
   const k = gi(x, z), t = ZL[ZG[k]].t, n = HB[k];
-  if(n >= 0) return HL[n].kind === "camp" ? "camp" : "cobble";
+  if(n >= 0){ const h = HL[n]; if(h.kind === "camp") return "camp"; if(!TOWN_PLAN[h.id] || pavedAt(TOWN_PLAN[h.id], x - h.x, z - h.z)) return "cobble"; }
   if(RD[k] < 1.8) return t === "snow" || t === "snowhigh" ? "snowroad" : t === "ash" ? "ashroad" : "dirt";
   const f = FT[k], a = FA[k];
   if(f === 1 && a > 0.35) return t + "_c";
@@ -194,7 +194,7 @@ function groundColor(c, x, z, up){
   if(up < 0.86){ const L = LAND[t] || {}; worn.setHex(L.cg ? L.cg[0] : ROCK_COL[t] || 0x8a8d91); c.lerp(worn, smooth(0.86, 0.62, up) * 0.75); }   // steep: bare rock
   const D = DENS[t]; if(D && D[0] >= 1){ const cl = smooth(0.45, 0.65, fbm(x * 0.05 + 7, z * 0.05 - 3)); c.multiplyScalar(1 - cl * 0.16); }   // the shade of thick woods
   const rd = roadDist(x, z); let k = rd < 3.6 ? smooth(3.6, 1.8, rd) * 0.45 : 0;                                // trodden earth beside the roads
-  for(const h of HL){ const d = Math.hypot(x - h.x, z - h.z) - h.R; if(d > -1 && d < 7) k = Math.max(k, smooth(7, 0, d) * 0.5); }   // and around towns and camps
+  for(const h of HL){ if(TOWN_PLAN[h.id]) continue; const d = Math.hypot(x - h.x, z - h.z) - h.R; if(d > -1 && d < 7) k = Math.max(k, smooth(7, 0, d) * 0.5); }   // and around towns and camps
   if(k > 0.02){ k *= 0.6 + fbm(x * 0.3, z * 0.3) * 0.8; worn.setHex((t === "snow" || t === "snowhigh") ? GROUND.snowroad[0] : t === "ash" ? GROUND.ashroad[0] : GROUND.dirt[1]); c.lerp(worn, Math.min(0.6, k)); }
 }
 // one water surface for the whole world, coloured by zone (blue lakes, murky marsh, glowing lava)
@@ -317,6 +317,82 @@ function buildCamp(h){
   fire(h.x, h.z);
   const spots = ringSpots(h, h.R + 1.6, 2);
   spots.forEach((s, i) => { if(h.id === "holgerstuga" && i === 0){ if(!building(s.x, s.z, s.rot, pick("human", 3), 4.4, 2.6)) house(s.x, s.z, s.rot, 4.6, 4, 0x8a6a4a, 0x4a3a2a); else props(s.x, s.z, s.rot, 4.4, 1); } else tent(s.x, s.z, s.rot, [0x8a6a4a, 0x6a5a4a][i % 2]); });
+}
+// ---------------------------------------------------------------- hand-built towns: streets, districts and landmarks, laid out like a real village
+// Positions are relative to the town centre (x east, z south). f: the way the front door faces (N, S, E, W or an angle).
+// who: the people who stand at the door (smith, goods, alch, quest or a class)
+const F = {N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2, NE: Math.PI * 0.75, NW: -Math.PI * 0.75, SE: Math.PI / 4, SW: -Math.PI / 4};
+export const TOWN_PLAN = {
+  frostvik: {
+    paved: [[1, -21, 1, 21, 2.6], [1, 1, 13, 5, 2.4], [8, 2, 5.6]],              // the main street, the lane to the square, and the square ([x, z, r] is a round patch)
+    well: [8, 1.5, b2("well", "red"), 2.6],
+    build: [
+      // north gate: guard post with barracks and a watchtower
+      [b2("barracks", "blue"), 9.5, -15, "W", 5.4, ["warrior", "paladin"]], [b2("watchtower", "red"), -4.5, -21, "E", 3.2], [b2("tower_A", "blue"), -6, -14.5, "E", 3.4, ["mage", "warlock"]],
+      // west side of the main street
+      [b2("home_B", "blue"), -6, -8.5, "E", 4.4], [b2("church", "blue"), -7, -1.5, "E", 5.4, ["priest"]], [b2("home_A", "red"), -6, 5.5, "E", 4.4], [b2("home_B", "red"), -6, 10.8, "E", 4.4], [b2("home_A", "blue"), -6, 16.2, "E", 4.4],
+      // east side: the inn on the square, the smithy and stable south of the lane
+      [b2("home_A", "red"), 6.5, -8.8, "W", 4.4], [b2("tavern", "red"), 8, -4.6, "S", 5.6, ["rogue"]], [b2("blacksmith", "red"), 6.8, 10.8, "W", 5, ["smith"]], [b2("home_B", "blue"), 6.5, 16.6, "W", 4.4],
+      // a second row behind the street
+      [b2("home_B", "red"), -12.5, -10, "SE", 4.2], [b2("home_A", "blue"), -12.5, 7.5, "E", 4.2], [b2("home_A", "red"), 13.5, 15, "W", 4.2],
+      // farmland along the east road: a farmhouse and a windmill; a lumber mill on the west edge
+      [b2("home_B", "red"), 25, 4, "S", 4.4], [b2("windmill", "red"), 19, -2, "S", 4.6], [b2("lumbermill", "blue"), -15.5, 14, "E", 5.2]
+    ],
+    stalls: [[b2("market", "red"), 13.5, -0.5, -1.22, "goods"], [b2("market", "blue"), 3.8, 6.8, 2.47, "alch"]],
+    stable: [13, 10.5, "N"],
+    graves: [-13.5, -2, 7, 8],                                                   // the chapel's graveyard: centre, width, depth
+    fields: [[22.5, -7.5, 0.5], [17.5, -8.5, 0.1], [20.5, 16, 0.4], [26, 15, 0.9]],
+    fences: [[15, -11.5, 26, -11.5], [26, -11.5, 26, -4], [15, -11.5, 15, -5], [17, 12.8, 29, 12.8], [29, 12.8, 29, 19]],
+    trees: [[-9.8, -6.6], [-11.5, 13], [13, -11], [11.5, 19.5], [-10.5, 19], [14.5, -15.5], [-15, -15], [3.5, 21.5]],
+    grove: [-19, -12.5, "druid"],
+    quest: [5.2, 0.2, "E"],
+    lamps: [[-1.8, -17], [3.8, -11], [-1.8, -5], [3.8, -1.8], [-1.8, 9], [-1.8, 18], [3.8, 17.6]],
+    props: [["weaponrack", 4.3, 13.4, 1.6], ["barrel", 4.5, 8.2, 1.2], ["crate_open", 3.8, 9.2, 1.3], ["target", 4.8, -19.8, 1.5], ["target", 11.5, -20.6, 1.5], ["flag_blue", 6, -17.6, 0.9],
+      ["barrel", 11.6, -7.6, 1.2], ["barrel", 12.4, -7, 1.2], ["haybale", 16.8, 8.6, 1.6], ["trough", 9.8, 13.4, 1.4], ["haybale", 21.5, 2.2, 1.6], ["sack", 17, 0.6, 1],
+      ["resource_lumber", -18.5, 11, 3.6], ["resource_lumber", -18.8, 16.6, 3.6], ["wheelbarrow", -12.8, 11.4, 1.4], ["bucket_water", -3.4, 8.6, 0.7], ["crate_A_big", -9.4, 13.4, 1.2], ["haybale", 27.5, 7.5, 1.6]]
+  }
+};
+function lamp(x, z){ const g = new THREE.Group();                                   // a lamp post with a lantern
+  g.add(mesh(new THREE.BoxGeometry(0.4, 0.2, 0.4), 0x6a5a4a, 0, 0.1, 0), mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.5, 6), 0x5a4030, 0, 1.25, 0), mesh(new THREE.BoxGeometry(0.62, 0.1, 0.1), 0x5a4030, 0.26, 2.4, 0),
+    mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), 0x3a3028, 0.5, 2.3, 0), mesh(new THREE.BoxGeometry(0.26, 0.32, 0.26), glowMat(0xffd27a), 0.5, 2.1, 0), mesh(new THREE.BoxGeometry(0.3, 0.06, 0.3), 0x3a3028, 0.5, 1.92, 0));
+  place(g, x, z, x * 1.7 + z); soft(x, z, 0.3); return g; }
+function fenceLine(name, ax, az, bx, bz){                                           // a straight fence from a to b
+  const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.6)), rot = Math.atan2(bx - ax, bz - az);
+  for(let k = 0; k < n; k++){ const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, g = buildingModel(name, {scale: 1}); if(!g) return;
+    g.scale.multiplyScalar(L / n / g.userData.size.z); centre(g); place(g, x, z, rot); solid(x, z, 0.3); } }
+// KayKit fences sit on the edge of a hex tile: move the model so its middle is where it is placed
+function centre(g){ g.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()), s = g.scale.x; for(const o of g.children){ o.position.x -= c.x / s; o.position.z -= c.z / s; } return g; }
+const segDist = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+// paved streets and squares of a hand-built town (x, z relative to its centre)
+const pavedAt = (S, x, z) => S.paved.some(p => p.length === 3 ? Math.hypot(x - p[0], z - p[1]) < p[2] : segDist(x, z, p) < p[4]);
+// grass grows in hand-built towns, except on the streets and around buildings
+function townGrass(x, z){ const h = hubAt(x, z), S = h && TOWN_PLAN[h.id]; return !!(S && !pavedAt(S, x - h.x, z - h.z) && !nearColliders(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + 0.7) && !decor.some(d => Math.abs(d.x - x) < d.r + 0.6 && Math.abs(d.z - z) < d.r + 0.6)); }
+function buildTownPlan(h, S){
+  const at = (dx, dz) => ({x: h.x + dx, z: h.z + dz}), face = f => typeof f === "number" ? f : F[f], spots = {}, free = [];
+  const prop = (m, dx, dz, w, rot = (dx * 3.1 + dz * 1.7) % 6.28) => { const p = at(dx, dz), g = buildingModel(m, {width: w}); if(!g) return; place(g, p.x, p.z, rot); soft(p.x, p.z, Math.max(g.userData.size.x, g.userData.size.z) * 0.45); };
+  const stand = (role, x, z, rot) => (spots[role] = spots[role] || []).push({x, z, rot});
+  const people = (p, rot, d, roles) => roles.forEach((role, i) => { const side = (i - (roles.length - 1) / 2) * 1.3; stand(role, p.x + Math.sin(rot) * d + Math.cos(rot) * side, p.z + Math.cos(rot) * d - Math.sin(rot) * side, rot); });
+  { const [dx, dz, m, w] = S.well, p = at(dx, dz), g = buildingModel(m, {width: w}); if(g){ place(g, p.x, p.z, 0.4); solid(p.x, p.z, 1.25, true); } else fountain(p.x, p.z); }
+  for(const [m, dx, dz, f, w, who] of S.build){ const p = at(dx, dz), rot = face(f);
+    if(!building(p.x, p.z, rot, m, w, w * 0.5)) house(p.x, p.z, rot, w, w * 0.85, 0xd9c7a3, 0x8f3c2b);
+    if(who) people(p, rot, w * 0.5 + 1.2, who); }
+  for(const [m, dx, dz, rot, role] of S.stalls){ const p = at(dx, dz); building(p.x, p.z, rot, m, 3.8, 1.7); people(p, rot, 2.8, [role]); }
+  if(S.stable){ const p = at(S.stable[0], S.stable[1]); stable(p.x, p.z, face(S.stable[2])); }
+  if(S.graves){ const [gx, gz, w, d] = S.graves, c = at(gx, gz), q = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => [c.x + a, c.z + b]);
+    for(let k = 0; k < 4; k++){ if(k === 1) continue; const [ax, az] = q[k], [bx, bz] = q[(k + 1) % 4]; fenceLine("fence_stone_straight", ax, az, bx, bz); }        // open towards the chapel
+    for(let i = 0; i < 3; i++) for(let j = 0; j < 3; j++) stone(c.x - w / 2 + 1.6 + i * 1.9, c.z - d / 2 + 1.6 + j * 2.3, 0.7, 0.9 + ((i + j) % 2) * 0.25, 0.22, 0x8a8a8e, Math.PI / 2 + (i * j % 3 - 1) * 0.08, false); }
+  for(const [dx, dz, rot] of S.fields || []){ const p = at(dx, dz), g = buildingModel("building_grain", {width: 5}); if(g){ place(g, p.x, p.z, rot, -0.05); soft(p.x, p.z, 2); } }
+  for(const [ax, az, bx, bz] of S.fences || []){ const a = at(ax, az), b = at(bx, bz); fenceLine("fence_wood_straight", a.x, a.z, b.x, b.z); }
+  for(const [m, dx, dz, w] of S.props || []) prop(m, dx, dz, w);
+  for(const [dx, dz] of S.lamps || []){ const p = at(dx, dz); lamp(p.x, p.z); }
+  const trees = (S.trees || []).map(([dx, dz], i) => { const p = at(dx, dz); solid(p.x, p.z, 0.45); return [p.x, height(p.x, p.z) - 0.05, p.z, 0.85 + (i % 3) * 0.15, null]; });
+  if(S.grove){ const [dx, dz, role] = S.grove, c = at(dx, dz); for(let k = 0; k < 6; k++){ const a = k / 6 * 6.283 + 0.3, x = c.x + Math.cos(a) * 2.6, z = c.z + Math.sin(a) * 2.6; trees.push([x, height(x, z) - 0.05, z, 0.8 + (k % 2) * 0.2, null]); solid(x, z, 0.4); }
+    stand(role, c.x, c.z, F.E); }
+  if(trees.length && natureReady()) natureInstances(SCENE, "oak", trees, {size: 4.4});
+  if(S.quest){ const [dx, dz, f] = S.quest, p = at(dx, dz); stand("quest", p.x, p.z, face(f)); signpost(p.x - 0.8, p.z - 1, "Notices"); SIGNS.pop(); }
+  // room on the square for anyone without a building of their own
+  { const [dx, dz] = S.well, c = at(dx, dz); for(let k = 0; k < 12; k++){ const a = k / 12 * 6.283, x = c.x + Math.cos(a) * 2.6, z = c.z + Math.sin(a) * 2.6; free.push({x, z, rot: Math.atan2(x - c.x, z - c.z)}); } }
+  h.spots = spots; h.freeSpots = free; h.plaza = 1;
 }
 function buildCity(h){
   const R = h.R, ring = R + 1.2;
@@ -507,7 +583,7 @@ function buildProps(){
     const rg = rng(11), grass = [], col = new THREE.Color();
     for(let z = B.z0 + 6; z < B.z1 - 6; z += 1.7) for(let x = B.x0 + 6; x < B.x1 - 6; x += 1.7){ const px = x + (rg() - 0.5) * 1.7, pz = z + (rg() - 0.5) * 1.7, t = landAt(px, pz), dn = GRASS_DENS[t] || 0;
       if(!dn || rg() > dn * (0.25 + 1.2 * smooth(0.35, 0.62, fbm(px * 0.06 + 3, pz * 0.06 + 9)))) continue;
-      if(roadDist(px, pz) < 2.4 || hubAt(px, pz) || featureAt(px, pz) || height(px, pz) < 0.6 || openAt(px, pz) < 0.5) continue;
+      if(roadDist(px, pz) < 2.4 || (hubAt(px, pz) && !townGrass(px, pz)) || featureAt(px, pz) || height(px, pz) < 0.6 || openAt(px, pz) < 0.5) continue;
       col.setHex(GROUND[t][1]); col.offsetHSL((rg() - 0.5) * 0.03, 0.08, 0.08 + (rg() - 0.5) * 0.08); grass.push([px, height(px, pz) - 0.03, pz, 0.7 + rg() * 0.7, col.getHex()]); }
     GRASS = grassInstances(SCENE, grass);
     inst(cactusGeo, T.cactus); inst(spikeGeo, T.spike, (o, p) => o.rotation.set((p[0] % 1) * 0.3, p[2], 0)); inst(reedGeo, T.reed, null, false);
@@ -520,7 +596,7 @@ export function buildWorld(scene){
   SCENE = scene;
   const terrain = buildTerrain(); scene.add(terrain);
   const water = buildWater(); scene.add(water);
-  for(const h of HL){ if(h.kind === "town") buildTown(h); else if(h.kind === "camp") buildCamp(h); else buildCity(h); }
+  for(const h of HL){ if(h.kind === "town") TOWN_PLAN[h.id] ? buildTownPlan(h, TOWN_PLAN[h.id]) : buildTown(h); else if(h.kind === "camp") buildCamp(h); else buildCity(h); }
   for(const [id, l] of Object.entries(LAIRS)) buildLair(id, l);
   for(const [id, e] of Object.entries(EXPLORE)) buildPlace(id, e);
   for(const [id, D] of Object.entries(DG_DOORS)) buildDoor(id, D);

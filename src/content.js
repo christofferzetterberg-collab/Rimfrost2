@@ -506,6 +506,8 @@ export const MOUNTS = {
 };
 // ---------------------------------------------------------------- shops
 export const GOODS = [["potHp", 12], ["potHp2", 35], ["potHp3", 90], ["potMana", 12], ["potMana2", 90], ["elixir", 350], ["elixirIron", 400], ["elixirKeen", 400], ["elixirSage", 400]];
+// bags sold by merchants (bigger bags drop from monsters)
+export const BAG_GOODS = [["bag6", 15], ["bag8", 60], ["bag10", 180]];
 export const GOODS_BASIC = GOODS.filter(([k]) => k.startsWith("pot"));
 export const trainCost = lvl => lvl <= 1 ? 0 : Math.round(lvl * lvl * 1.2 + 4);
 export const respecCost = level => Math.round(10 + level * level * 0.4);   // 50 gold at level 10, 170 at 20, 370 at 30

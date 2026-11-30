@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {P, S, E, mobs, PXU} from "./state.js";
 import {AB, BARS, CLASSES, HUNTER_MIN, CLASS_DMG, PLAYER_DMG, MANA_COST_MULT, RES_NAME, SCHOOL_COLOR, TALENTS, TIER_NEED, TREES, TALENT_VERSION, TALENT_CLASS_VER, HEAL_AB, BUFF_FX} from "./rimdata.js";
-import {ITEMS, LOOT, BEASTS, QUAL, GEAR_MAX, makeGear, rollQuality, canWear, gearTypeName} from "./items.js";
+import {ITEMS, LOOT, BEASTS, QUAL, makeGear, rollQuality, canWear, gearTypeName, BACKPACK, BAG_SLOTS, stackMax, rollBag} from "./items.js";
 import {makeBearForm, makeWolf, makeImp, makeVoidwalker, makeTotem} from "./models.js";
 import {steer} from "./nav.js";
 import * as CO from "./coop.js";
@@ -294,29 +294,42 @@ export function killMob(m){
   m.hp = 0; m.dead = true; m.state = "dead"; m.deadT = 0; m.dots = []; m.slowT = m.rootT = m.stunT = m.fearT = m.polyT = 0;
   if(P.target === m){ P.auto = false; }
   m.thMe = m.thPet = 0; m.tauntT = 0; m.threat = null; m.botTh = null; m.botTauntT = 0; m.bStart = 0; m.botGo = false;
-  const share = CO.killShare(m);                // in co-op everyone near shares the XP (loot is personal)
+  const share = CO.killShare(m);                // in co-op everyone near shares the XP
   if(share > 0) killRewards(m, share);
+  CO.makeLoot(m);                               // the loot stays on the corpse (in co-op: one shared pile, made by the host)
   if(m.dg && (m.elite || m.boss)) CO.dungeonLoot(m);   // a dungeon elite or boss: one piece of gear for the group to roll for
 }
 // what you get for a kill (share = how many players split the XP)
 export function killRewards(m, share = 1){
   if(P.target === m){ P.auto = false; }
   const diff = m.lvl - C().level;
-  const got = [];
-  if(!BEASTS.has(m.kind)){ const gold = Math.max(1, Math.round((1 + m.lvl * 0.8) * (m.elite ? 6 : 1) * rand(0.7, 1.3))); C().gold = (C().gold || 0) + gold; got.push(`${gold} gold`); }
-  for(const [it, ch] of (LOOT[m.kind] || [])) if(Math.random() < ch){ addItem(it, 1); got.push(ITEMS[it].name); }
-  if(m.elite && Math.random() < 0.7){ addItem("potHp2", 1); got.push(ITEMS.potHp2.name); }
-  H.log(got.length ? `${m.name} defeated. You looted ${got.join(", ")}.` : `${m.name} defeated.`, "#d9e3e7");
-  // equipment: elites often, people sometimes, animals rarely
-  const gearChance = m.dg && (m.elite || m.boss) ? 0 : m.elite ? 0.6 : BEASTS.has(m.kind) ? 0.02 : 0.08;   // (dungeon elites and bosses: see the group roll)
-  if(Math.random() < gearChance) gainGear(makeGear({q: rollQuality(m.elite ? "elite" : "normal"), il: m.lvl, cls: Math.random() < 0.7 ? C().cls : null}), "Loot");
+  H.log(`${m.name} defeated.`, "#d9e3e7");                                             // (the loot stays on the corpse: right-click it)
   burst(m.px, m.py, "#d9c49a", 10);
   if(m.elite) H.banner(`${m.name} has fallen!`, "");
   if(T("bloodthirst")) healP(P.maxHp * 0.15);
   if(diff > -5) gainXP((18 + m.lvl * 9) * (m.elite ? 4 : 1) * clamp(1 + diff * 0.1, 0.3, 1.5) / share);
-  H.onKill(m.kind);
+  H.onKill(m.kind, m);
   H.refresh();
 }
+// ---------------------------------------------------------------- loot on the corpse: gold, items, bags and equipment
+export function rollLoot(m){ const L = {gold: 0, items: {}, gear: []}, add = k => { L.items[k] = (L.items[k] || 0) + 1; };
+  if(!BEASTS.has(m.kind)) L.gold = Math.max(1, Math.round((1 + m.lvl * 0.8) * (m.elite ? 6 : 1) * rand(0.7, 1.3)));
+  for(const [it, ch] of (LOOT[m.kind] || [])) if(Math.random() < ch) add(it);
+  if(m.elite && Math.random() < 0.7) add("potHp2");
+  const bag = rollBag(m); if(bag) add(bag);
+  // equipment: elites often, people sometimes, animals rarely (dungeon elites and bosses: see the group roll)
+  const gearChance = m.dg && (m.elite || m.boss) ? 0 : m.elite ? 0.6 : BEASTS.has(m.kind) ? 0.02 : 0.08;
+  if(Math.random() < gearChance) L.gear.push(makeGear({q: rollQuality(m.elite ? "elite" : "normal"), il: m.lvl, cls: Math.random() < 0.7 ? C().cls : null}));
+  return L; }
+export const lootEmpty = L => !L || (!L.gold && !Object.keys(L.items).length && !L.gear.length);
+// does this piece of the loot fit in your bags?
+export function lootFits(L, what){ if(what[0] === "item") return roomFor(what[1], L.items[what[1]] || 0) >= (L.items[what[1]] || 0); if(what[0] === "gear") return freeSlots() >= 1; return true; }
+// loot arriving in your bags (from a corpse, or sent by the co-op host)
+export function receiveLoot(g, from){
+  if(g.gold){ C().gold = (C().gold || 0) + g.gold; H.log(`You loot ${g.gold} gold.`, "#e6bd5c"); }
+  if(g.item){ const n = addItem(g.item, g.n); if(n) H.log(`You receive loot: [${ITEMS[g.item].name}]${n > 1 ? " ×" + n : ""}.`, "#d9e3e7"); }
+  if(g.gear) gainGear(g.gear, "You receive loot");
+  H.save(); H.refresh(); }
 export function gainXP(n){
   if(C().level >= MAX_LVL) return;
   n = Math.round(n * (C().race === "human" ? 1.05 : 1)); C().xp += n; H.floatText(P, `+${n} XP`, "#b79bff");
@@ -400,7 +413,7 @@ export function playerDamage(raw, src, kind = "melee"){
     if(txt){ H.floatText(P, txt, "#cfe0e6"); P.combatT = 6; if(src && (!P.target || P.target.dead) && !P.ftarget) P.target = src; return; } }
   if(src && src.lvl > C().level) raw *= 1 + 0.1 * (src.lvl - C().level);
   let amt = Math.max(1, Math.round(raw * rand(0.9, 1.1) * takenMult()));
-  if(T("wl_soul") && pet && !pet.dead && kind !== "env"){ const sh = Math.round(amt * 0.2); amt -= sh; pet.hp -= sh; pet.flash = 0.15; if(pet.hp <= 0){ pet.hp = 0; pet.dead = true; pet.deadT = 0; H.log(`Your ${pet.name.toLowerCase()} has died.`, "#ff8a7a"); } }   // Soul Link
+  if(T("wl_soul") && pet && !pet.dead && kind !== "env"){ const sh = Math.round(amt * 0.2); amt -= sh; pet.hp -= sh; pet.flash = 0.15; if(pet.hp <= 0) petDied(); }   // Soul Link
   if(T("wl_backlash") && src && kind !== "env" && Math.random() < 0.03*T("wl_backlash") && !P.buffs.backlash){ buff("backlash", 8); H.log("Backlash: your next Shadow Bolt or Soul Fire is instant.", "#ffb347"); }
   if(src && kind !== "env"){                                                     // talents that react when you are hit
     if(T("w_craze") && chance(0.1)) hot("craze", P.maxHp * 0.03*T("w_craze"), 6);
@@ -677,10 +690,20 @@ const dropTalentAbilities = () => { C().learned = C().learned.filter(id => !AB[i
 export function resetTalents(){ if(!talentsSpent()) return; C().talents = {}; dropTalentAbilities(); H.buildBar(); recompute(false); burst(P.px, P.py, "#ffd36b", 16); H.log("Your talents have been reset.", "#e6bd5c"); H.save(); H.refresh(); }
 
 // ---------------------------------------------------------------- bag, gear, gold and potions
-export function addItem(k, n){ C().bag[k] = (C().bag[k] || 0) + n; }
+// ---------------------------------------------------------------- inventory: a 16-slot backpack plus up to four bags; items stack up to 20 (bags don't stack)
+export const bagsOf = () => C().bags || (C().bags = Array(BAG_SLOTS).fill(null));
+export const capacity = () => BACKPACK + bagsOf().reduce((a, k) => a + (k && ITEMS[k] ? ITEMS[k].slots : 0), 0);
+const stacksOf = (k, n) => n > 0 ? Math.ceil(n / stackMax(k)) : 0;
+export const slotsUsed = () => C().gear.length + Object.entries(C().bag).reduce((a, [k, n]) => a + (ITEMS[k] ? stacksOf(k, n) : 0), 0);
+export const freeSlots = () => capacity() - slotsUsed();
+// how many of an item fit right now (topping up a stack never needs a new slot)
+export function roomFor(k, n){ const have = C().bag[k] || 0, free = freeSlots(); let fit = 0;
+  while(fit < n){ const extra = stacksOf(k, have + fit + 1) - stacksOf(k, have); if(extra > 0 && extra > free) break; fit++; } return fit; }
+// add items to your bags; returns how many fitted
+export function addItem(k, n){ const fit = roomFor(k, n); if(fit) C().bag[k] = (C().bag[k] || 0) + fit; if(fit < n) H.err("Your bags are full"); return fit; }
 export function removeItem(k, n){ C().bag[k] = (C().bag[k] || 0) - n; if(C().bag[k] <= 0) delete C().bag[k]; }
 export function gainGear(it, how){
-  if(C().gear.length >= GEAR_MAX){ H.log(`Your bag is full. ${it.n} was lost.`, "#ff6b5e"); return false; }
+  if(freeSlots() < 1){ H.log(`Your bags are full. [${it.n}] was lost.`, "#ff6b5e"); return false; }
   C().gear.push(it); H.log(`${how || "You received"}: [${it.n}]`, QUAL[it.q].color);
   if(it.q >= 4) H.banner(QUAL[it.q].name + " item!", it.n);
   H.refresh(); return true;
@@ -692,8 +715,18 @@ export function equipGear(id){
   g.splice(i, 1); const old = C().eq[it.slot]; if(old) g.push(old);
   C().eq[it.slot] = it; recompute(false); H.log(`You equipped ${it.n}.`, QUAL[it.q].color); H.save(); H.refresh(); H.onForm();
 }
-export function unequipGear(slot){ const it = C().eq[slot]; if(!it) return; if(C().gear.length >= GEAR_MAX) return H.err("Your bag is full.");
+export function unequipGear(slot){ const it = C().eq[slot]; if(!it) return; if(freeSlots() < 1) return H.err("Your bags are full");
   delete C().eq[slot]; C().gear.push(it); recompute(false); H.save(); H.refresh(); H.onForm(); }
+// bags: put one from your inventory into a bag slot (slot = which one, or the first empty), or take one out
+export function equipBag(k, slot){ const B = bagsOf(), I = ITEMS[k]; if(!I || I.kind !== "bag" || !C().bag[k]) return;
+  const i = slot != null ? slot : B.indexOf(null); if(i < 0) return H.err("All four bag slots are in use. Drag the bag onto a bag slot to swap.");
+  const old = B[i]; if(old && capacity() - ITEMS[old].slots + I.slots < slotsUsed()) return H.err("Empty the bag first");
+  removeItem(k, 1); B[i] = k; if(old) C().bag[old] = (C().bag[old] || 0) + 1;
+  H.log(`You equip ${I.name} (${I.slots} slots).`, "#d9e3e7"); H.save(); H.refresh(); }
+export function unequipBag(i){ const B = bagsOf(), k = B[i]; if(!k) return;
+  if(capacity() - ITEMS[k].slots < slotsUsed() + 1) return H.err("Empty the bag first");
+  B[i] = null; C().bag[k] = (C().bag[k] || 0) + 1; H.save(); H.refresh(); }
+export function destroyItem(k, n){ removeItem(k, n); H.save(); H.refresh(); }
 export function destroyGear(id){ C().gear = C().gear.filter(x => x.id !== id); H.save(); H.refresh(); }
 export function usePotion(kind){
   if(P.dead) return;
@@ -767,11 +800,13 @@ function petMake(kind){ const d = PETS[kind], mh = petMaxHp(kind);
   scene.add(mesh);
   return withPx({kind, name: d.name, x: P.x - Math.sin(P.rot) * 1.4, z: P.z - Math.cos(P.rot) * 1.4, rot: P.rot, r: d.r, hp: mh, maxHp: mh, dead: false, mesh, walk: 0, moving: false, attackAnim: 0, flash: 0,
     atkT: 1, growl: 3, res: d.res === "energy" || d.res === "mana" ? 100 : 0, buffs: {}, hots: [], shield: 0, clawT: 0, sweepT: 0, path: null, owner: C().id, deadT: 0, mode: "assist", cmdT: null}); }
+// a dead pet stays dead (also after logging out or reloading) until it is called again
+function petDied(){ pet.hp = 0; pet.dead = true; pet.deadT = 0; C().petDead = true; H.log(`Your ${pet.name.toLowerCase()} has died.`, "#ff8a7a"); H.save(); }
 function petRemove(){ if(pet){ scene.remove(pet.mesh); pet = null; } E.pet = null; }
 export function petCallCheck(kind){ if(petFight()) return "You cannot call a pet in combat"; if(pet && !pet.dead && pet.kind === kind) return `Your ${PETS[kind].name.toLowerCase()} is already with you`; return true; }
 export function petCall(kind){ if(petFight()) return H.err("You cannot call a pet right now");
-  petRemove(); C().petType = kind; pet = petMake(kind); E.pet = pet; burst(pet.px, pet.py, "#e6bd5c", 14); H.floatText(pet, PETS[kind].name + " called", "#8fe39a", true); H.log(`You call your ${PETS[kind].name.toLowerCase()}.`, "#8fe39a"); H.save(); }
-export function petDismiss(){ if(!pet) return; H.log(`You dismiss your ${PETS[pet.kind].name.toLowerCase()}.`, "#9fd6e8"); burst(pet.px, pet.py, "#9fd6e8", 10); petRemove(); C().petType = null; H.save(); }
+  petRemove(); C().petType = kind; delete C().petDead; pet = petMake(kind); E.pet = pet; burst(pet.px, pet.py, "#e6bd5c", 14); H.floatText(pet, PETS[kind].name + " called", "#8fe39a", true); H.log(`You call your ${PETS[kind].name.toLowerCase()}.`, "#8fe39a"); H.save(); }
+export function petDismiss(){ if(!pet) return; H.log(`You dismiss your ${PETS[pet.kind].name.toLowerCase()}.`, "#9fd6e8"); burst(pet.px, pet.py, "#9fd6e8", 10); petRemove(); C().petType = null; delete C().petDead; H.save(); }
 // Mend Pet / Health Funnel: one second of healing while channeling (false when there is no pet to heal, which ends the channel)
 export function petHealTick(frac){ if(!pet || pet.dead) return false; const h = Math.round(pet.maxHp * frac * (1 + 0.25 * T("h_mend"))); if(T("h_mend")) healP(h * 0.15 * T("h_mend"));
   pet.hp = Math.min(pet.maxHp, pet.hp + h); H.floatText(pet, "+" + h, "#62d36b"); return true; }
@@ -779,7 +814,7 @@ export function petMend(){ if(!pet || pet.dead) return; const h = Math.round(pet
 export function petDamage(raw, src){ if(!pet || pet.dead) return; const amt = Math.max(1, Math.round(raw * rand(0.9, 1.1) * PETS[pet.kind].taken));
   let dmg = amt; if(pet.shield > 0){ const ab = Math.min(pet.shield, dmg); pet.shield -= ab; dmg -= ab; if(ab > 0) H.floatText(pet, "Absorbed", "#fff6d0"); if(dmg <= 0) return; }
   pet.hp -= dmg; pet.flash = 0.15; if(PETS[pet.kind].res === "rage") pet.res = Math.min(100, pet.res + 5); H.floatText(pet, "" + dmg, "#ff9a7a");
-  if(pet.hp <= 0){ pet.hp = 0; pet.dead = true; pet.deadT = 0; H.log(`Your ${pet.name.toLowerCase()} has died.`, "#ff8a7a"); } }
+  if(pet.hp <= 0) petDied(); }
 export const petAtk = () => PET_ATK;
 function petStrike(t, coef, thm = 1){ if(!t || t.dead) return; const amt = Math.max(1, Math.round((C().cls === "warlock" ? spow() : pow()) * coef * genMult() * (1 + teff("petdmg")) * (pet && pet.wrathT > 0 ? 1.5 : 1) * rand(0.92, 1.08) * lvlPenalty(t)));
   PET_ATK = true; TH_MULT = thm; try{ damageMob(t, amt, false, PETS[pet.kind].school || "phys"); } finally{ PET_ATK = false; TH_MULT = 1; } }
@@ -808,9 +843,9 @@ export function petWrath(){ if(!pet || pet.dead) return; pet.wrathT = 10; H.floa
 // your pet goes away while you are a spirit (it comes back when you do)
 export function petStash(){ petRemove(); }
 // you died: the pet dies or the demon vanishes, and it does not come back by itself
-export function petLost(){ if(pet){ if(!pet.dead) H.log(C().cls === "warlock" ? `Your ${pet.name} vanishes.` : `Your ${pet.name.toLowerCase()} has died.`, "#ff8a7a"); burst(pet.px, pet.py, "#7a7a8a", 10); petRemove(); } if(C()) C().petType = null; }
+export function petLost(){ if(pet){ if(!pet.dead) H.log(C().cls === "warlock" ? `Your ${pet.name} vanishes.` : `Your ${pet.name.toLowerCase()} has died.`, "#ff8a7a"); burst(pet.px, pet.py, "#7a7a8a", 10); petRemove(); } if(C()){ C().petType = null; delete C().petDead; } }
 // call when the character changes: brings back the pet you had
-export function petLoad(){ petRemove(); if(PET_CLASSES.has(C().cls) && C().petType && PETS[C().petType]){ pet = petMake(C().petType); E.pet = pet; } }
+export function petLoad(){ petRemove(); if(PET_CLASSES.has(C().cls) && C().petType && PETS[C().petType]){ pet = petMake(C().petType); E.pet = pet; if(C().petDead) Object.assign(pet, {hp: 0, dead: true, deadT: 99}); } }
 export function updPet(dt, blockedFn, tryMoveFn, turnTo){
   if(!pet) return;
   const d = PETS[pet.kind];

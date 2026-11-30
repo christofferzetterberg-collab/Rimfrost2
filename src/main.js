@@ -17,14 +17,14 @@ import {makeHero, makeHumanoid, makeBearForm, makeWolfForm, makeLeopardForm, mak
 import {buildNav, steer, findPath, reachable, setReachFrom} from "./nav.js";
 import {P, S, mobs, PXU} from "./state.js";
 import {RACES, RACE_CLASSES, CLASSES, AB, BARS, RACIAL, RES_NAME, TALENTS, TIER_NEED, SCHOOL_COLOR, BUFF_FX, abIcon, drawIcon} from "./rimdata.js";
-import {ITEMS, QUAL, SLOTS, slotName, SLOT_ORDER, STAT_NAME, GEAR_MAX, CLASS_MAIN, canWear, gearTypeName, upgradeGear} from "./items.js";
+import {ITEMS, QUAL, SLOTS, slotName, SLOT_ORDER, STAT_NAME, GEAR_MAX, stackMax, BACKPACK, CLASS_MAIN, canWear, gearTypeName, upgradeGear} from "./items.js";
 import * as G from "./engine.js";
 import * as Q from "./quests.js";
 import * as K from "./keys.js";
 import * as CO from "./coop.js";
 import {DEV, initDev, toggle as toggleDev, devApply, devUnlock, devLock} from "./dev.js";
 import {gameHour, isNight, daylight, clockText, minutesToNight, minutesToDay, NIGHT_KINDS} from "./clock.js";
-import {NPCS, QOBJECTS, QITEMS, GOODS, GOODS_BASIC, MOUNTS, RIDING_LVL, RIDING_COST, PROF} from "./content.js";
+import {NPCS, QOBJECTS, QITEMS, GOODS, GOODS_BASIC, BAG_GOODS, MOUNTS, RIDING_LVL, RIDING_COST, PROF} from "./content.js";
 // is something (solid or walk-through) here? Used when placing things, so nothing ends up on top of a campfire or a person
 const nearAny = f => colliders.some(f) || decor.some(f);
 const {blocked, tryMove, distU, sees, withPx} = G;
@@ -79,6 +79,10 @@ function npcModel(d){ if(d.trains) return makeHero(d.race, d.trains, RACES);    
   if(d.race === "elf") o.ears = true; if(d.race === "orc") o.tusks = true; if(d.race === "dwarf"){ o.beard = true; o.stocky = true; } if(d.race === "undead"){ o.gaunt = true; o.eyes = 0xffe86a; }
   if(/Alchem|Apothec|Shaman|Brewer|Herb/.test(d.title + d.name)) o.robe = true; if(d.id === "aldric"){ o.cape = 0x7a1a1a; o.shoulders = 0xd8b04a; }
   return makeHumanoid(o); }
+// in the redesigned towns people stand at their buildings: the smith at the smithy, trainers at their guild houses; the rest around the square
+for(const d of NPCS){ const h = HUBS[d.hub]; if(!h.spots || d.flight || d.ship) continue;
+  const key = d.trains || (d.shop === "smith" ? "smith" : /Alchemist/.test(d.title) ? "alch" : d.shop ? "goods" : "quest"), s = (h.spots[key] || []).shift() || h.freeSpots.shift();
+  if(s){ d.x = s.x; d.z = s.z; d.rot = s.rot; } }
 // flight masters stand at the edge of their town or camp, facing the square, where there is room for their drake behind them
 for(const d of NPCS) if(d.role === "flight"){ const h = HUBS[d.hub], r0 = h.kind === "camp" ? 5.2 : 9; let best = null;
   for(let rr = r0; rr < r0 + 16 && !best; rr += 1.2) for(let k = 0; k < 32 && !best; k++){ const a = k / 32 * 6.283 + 0.2, ca = Math.cos(a), sa = Math.sin(a), x = h.x + ca * rr, z = h.z + sa * rr, dx = h.x + ca * (rr + 3.4), dz = h.z + sa * (rr + 3.4);
@@ -572,7 +576,7 @@ await setLoad(0.94, "Waking the monsters…");
   const r3 = rng(77); for(const b of mobs.filter(m => m.boss && m.dg && m.K.mech && m.K.mech.adds)){ const ad = b.K.mech.adds; b.adds = [];
     for(let k = 0; k < ad.at.length * ad.n; k++){ const K = KINDS[ad.kind], m = makeMob(ad.kind, {x: b.hx, z: b.hz}, K.lv[1], r3); m.summon = true; m.summoner = b;
       Object.assign(m, {dead: true, state: "dead", deadT: 99, hp: 0}); m.mesh.visible = false; b.adds.push(m); } } }
-function respawn(m){ if(m.summon){ Object.assign(m, {dead: true, state: "dead", deadT: 99, hp: 0, x: m.hx, z: m.hz, dots: []}); m.mesh.visible = false; return; }   // a boss's helpers wait until called
+function respawn(m){ clearCorpse(m); if(m.summon){ Object.assign(m, {dead: true, state: "dead", deadT: 99, hp: 0, x: m.hx, z: m.hz, dots: []}); m.mesh.visible = false; return; }   // a boss's helpers wait until called
   bossReset(m);
   if(m.night && !isNight()){ Object.assign(m, {dead: true, state: "dead", deadT: 99, nightGone: true, x: m.hx, z: m.hz}); m.mesh.visible = false; return; }   // night monsters wait for the dark
   m.nightGone = false; Object.assign(m, {x: m.hx, z: m.hz, hp: m.maxHp, state: "idle", dead: false, deadT: 0, wx: null, path: null, dots: [], slowT: 0, rootT: 0, stunT: 0, novaT: m.K.nova ? m.K.nova.every : 0}); clearNova(m); m.mesh.visible = true; m.mesh.rotation.z = 0; }
@@ -670,7 +674,7 @@ function play(c){
   P.flying = null; P.fy = null; if(flightMesh){ scene.remove(flightMesh); flightMesh = null; }
   S.cur = c; K.useChar(c);                                                        /* every character has its own key bindings */ if(!c.learned) c.learned = []; for(const id of Q.starterAbilities(c.cls)) if(!c.learned.includes(id)) c.learned.push(id);   // the abilities every new character starts with
   if(RACIAL[c.race] && !c.learned.includes(RACIAL[c.race])) c.learned.push(RACIAL[c.race]);                        // and the racial ability
-  if(!c.quests) c.quests = {}; if(!c.qbag) c.qbag = {};
+  if(!c.quests) c.quests = {}; if(!c.qbag) c.qbag = {}; if(!c.bag) c.bag = {}; if(!c.gear) c.gear = []; bagsForOldChar(c); closeLoot();
   let moved = false; if(c.world !== 2){ const sp = spawnFor(c.race); c.x = sp.x; c.z = sp.z; c.quests = {}; c.qbag = {}; delete c.pick; c.world = 2; moved = true; }   // a character from the old map: home town, fresh quest log
   for(const m of mobs) respawn(m);
   for(const it of [...Object.values(c.eq || {}), ...(c.gear || [])]) upgradeGear(it, c.cls);   // old gear gets the new stats
@@ -699,7 +703,7 @@ function play(c){
   if(c.pick) openPick(); updHelp();
 }
 function showChars(){
-  save(); running = false; closePanel(); $("chars").hidden = false; $("login").hidden = true; $("cform").hidden = true; $("clistWrap").hidden = false; hideTip();
+  save(); running = false; closePanel(); closeLoot(); bagsOpen = false; renderBags(); $("chars").hidden = false; $("login").hidden = true; $("cform").hidden = true; $("clistWrap").hidden = false; hideTip();
   const list = loadChars().sort((a, b) => (b.t || 0) - (a.t || 0)), el = $("clist"); el.innerHTML = "";
   for(const c of list){ const d = document.createElement("div"); d.className = "c";
     d.innerHTML = `<div class="n"><b style="color:${CLASSES[c.cls].color}">${c.name}</b><small>Level ${c.level} ${RACES[c.race].name} ${CLASSES[c.cls].name}</small></div><button class="btn">Play</button><button class="btn ghost">Delete</button>`;
@@ -823,7 +827,7 @@ function hideTip(){ $("tip").hidden = true; }
 
 // ---------------------------------------------------------------- character, bag and talent panel
 let panelTab = null, sureId = null, talTree = null;
-function togglePanel(tab){ if(!running) return; if(panelTab === tab && !$("panel").hidden) return closePanel(); panelTab = tab; sureId = null; hideTip(); $("panel").hidden = false; renderPanel(); }
+function togglePanel(tab){ if(!running) return; if(tab === "bag") return toggleBags(); if(panelTab === tab && !$("panel").hidden) return closePanel(); panelTab = tab; sureId = null; hideTip(); $("panel").hidden = false; renderPanel(); }
 function openPick(){ if(!S.cur || !S.cur.pick) return; panelTab = "pick"; sureId = null; hideTip(); $("panel").hidden = false; renderPanel(); }
 function closePanel(){ if(panelTab === "trade" && (CO.TR.open || CO.TR.waiting)) CO.cancelTrade(); $("panel").hidden = true; panelTab = null; talkNpc = null; capture = null; hideTip(); }
 // the threat meter (under the target frame): who the monster you target wants to attack most; on/off in the Esc menu
@@ -869,7 +873,8 @@ const icoCache = new Map();
 function iconURL(icon, color){ const k = icon + color; if(!icoCache.has(k)){ const cv = document.createElement("canvas"); cv.width = cv.height = 64; drawIcon(cv, icon, color); icoCache.set(k, cv.toDataURL()); } return icoCache.get(k); }
 const gearImg = it => `<img src="${iconURL(GEAR_GLYPH[it.wt || it.slot] || "shield", QUAL[it.q].color === "#ffffff" ? "#8c939a" : QUAL[it.q].color)}" style="border-color:${QUAL[it.q].color}">`;
 const ITEM_GLYPH = {potHp: ["flask", "#d8404a"], potHp2: ["flask", "#d8404a"], potHp3: ["flask", "#d8404a"], potMana: ["flask", "#3f7fe0"], potMana2: ["flask", "#3f7fe0"]};
-const itemImg = k => `<img src="${iconURL(...(ITEM_GLYPH[k] || (k.startsWith("elixir") ? ["flask", "#e0b84a"] : ["claw", "#8c7a5a"])))}">`;
+const KIND_GLYPH = {bag: ["bag", "#a8783a"], ore: ["crystal", "#9aa0a6"], herb: ["leaf", "#6fae52"]};
+const itemImg = k => `<img src="${iconURL(...(ITEM_GLYPH[k] || (k.startsWith("elixir") ? ["flask", "#e0b84a"] : KIND_GLYPH[ITEMS[k] && ITEMS[k].kind] || ["claw", "#8c7a5a"])))}">`;
 function statLines(it, cmp){
   return Object.keys(STAT_NAME).filter(k => it.st[k] || (cmp && cmp.st[k])).map(k => {
     const v = it.st[k] || 0, unit = (k === "crit" || k === "def") ? "%" : "";
@@ -1048,7 +1053,7 @@ function useThing(n){
   const gath = !!Q.gatherReq(n.item);                    // herbs and ore can always be gathered (with enough skill); other things only for a quest
   if(!gath && !Q.needsQItem(n.item)) return err("You do not need this item");
   if(n.def.night && !isNight()) return err("Moonbloom can only be gathered at night");
-  if(gath){ const ok = Q.canGather(n.item); if(ok !== true) return err(ok); }
+  if(gath){ const ok = Q.canGather(n.item); if(ok !== true) return err(ok); if(!Q.needsQItem(n.item) && G.roomFor(n.item, 1) < 1) return err("Your bags are full"); }
   if(P.combatT > 0) return err("You cannot pick that up in combat");
   if(P.sitting) G.standUp(); dismount();
   P.casting = {kind: "gather", node: n, total: gath ? 1.8 : 1.2, el: 0, label: (gath ? (n.def.kind === "ore" ? "Mining " : "Picking ") : "Picking up ") + n.name};
@@ -1056,7 +1061,7 @@ function useThing(n){
 function finishGather(n){ if(!n.active) return; n.active = false; n.respawn = 180; G.burst(n.x * PXU, n.z * PXU, "#f2e2a0", 10); floatText(n, "+1 " + n.name, "#f2e2a0");
   const gath = !!Q.gatherReq(n.item); if(gath) Q.gainProf(n.item);
   if(Q.needsQItem(n.item)) Q.gotQItem(n.item);           // for a quest: it goes to the quest
-  else if(gath){ G.addItem(n.item, 1); log(`You receive ${n.name}.`, "#d9e3e7"); save(); refresh(); } }
+  else if(gath){ if(G.addItem(n.item, 1)) log(`You receive ${n.name}.`, "#d9e3e7"); save(); refresh(); } }
 let talkNpc = null, vendorTab = "buy";
 function talkTo(n){ if(n.role === "flight") learnFlight(n); talkNpc = n; vendorTab = "buy"; panelTab = "npc"; sureId = null; hideTip(); $("panel").hidden = false; n.mesh.rotation.y = Math.atan2(P.x - n.x, P.z - n.z); renderPanel(); }
 // the quest tracker on the right side of the screen
@@ -1134,6 +1139,7 @@ function npcHTML(n){
     h += `<div class="tabs vtabs"><button class="${vendorTab === "buy" ? "on" : ""}" data-act="vtab" data-id="buy">Buy</button><button class="${vendorTab === "sell" ? "on" : ""}" data-act="vtab" data-id="sell">Sell</button><span class="muted" style="margin-left:auto">you have <b>${c.gold}</b> gold</span></div>`;
     if(vendorTab === "buy"){
       if(n.shop === "goods" || n.shop === "basic") for(const [k, price] of (n.shop === "basic" ? GOODS_BASIC : GOODS)) h += `<div class="it">${itemImg(k)}<div class="nm"><b>${ITEMS[k].name}</b> <span class="muted">· ${price} gold</span><small>${ITEMS[k].desc || ""}</small></div><button class="sbtn" data-act="buy" data-id="${k}" ${c.gold >= price ? "" : "disabled"}>Buy</button></div>`;
+      if(n.shop === "goods" || n.shop === "basic") for(const [k, price] of BAG_GOODS) h += `<div class="it">${itemImg(k)}<div class="nm"><b>${ITEMS[k].name}</b> <span class="muted">· ${price} gold</span><small>${ITEMS[k].desc || ""}</small></div><button class="sbtn" data-act="buy" data-id="${k}" ${c.gold >= price ? "" : "disabled"}>Buy</button></div>`;
       if(n.shop.includes("smith")){ shopStock = Q.smithStock(n); h += `<div class="muted" style="margin:2px 0 6px">${shopStock.length ? "" : "Sold out. "}New stock in ${Math.ceil(Q.stockLeft() / 60000)} min.</div>`;
         for(const it of shopStock){ const price = Q.gearPrice(it); h += `<div class="it" data-tip="shop:${it.id}">${gearImg(it)}<div class="nm"><b style="color:${QUAL[it.q].color}">${it.n}</b><small>${slotName(it.slot, it.wt, S.cur.cls)} · level ${it.il} · ${price} gold</small></div><button class="sbtn" data-act="buygear" data-id="${it.id}" ${c.gold >= price && c.level >= it.il ? "" : "disabled"}>Buy</button></div>`; } }
     } else {
@@ -1315,7 +1321,118 @@ function updRaceFx(dt){
   if(S.cur && S.cur.race === "undead"){ const l = wotdLeft(); if(l > 0) P.cds.willdead = l; else delete P.cds.willdead; if(P.dead && !$("dead").hidden) updWotdBtn(); }
 }
 
-function refresh(){ if(!$("panel").hidden) renderPanel(); updTracker(); }
+function refresh(){ if(!$("panel").hidden) renderPanel(); updTracker(); if(bagsOpen) renderBags(); if(lootM) renderLoot(); }
+// ---------------------------------------------------------------- inventory (B): a 16-slot backpack plus four bag slots, shown as a grid of slots
+// The items themselves live in S.cur.bag (stacks) and S.cur.gear (equipment); S.cur.inv only remembers which slot each one is in.
+let bagsOpen = false, invSure = null;
+const KIND_NAME = {use: "Consumable", junk: "Junk", ore: "Trade good", herb: "Trade good", bag: "Bag"};
+function invTokens(){ const c = S.cur, out = []; for(const it of c.gear) out.push("g:" + it.id);
+  for(const [k, n] of Object.entries(c.bag)) if(ITEMS[k] && n > 0){ const s = Math.ceil(n / stackMax(k)); for(let j = 0; j < s; j++) out.push("i:" + k + ":" + j); } return out; }
+// keep every item where you put it; new items go into the first free slot
+function invLayout(){ const c = S.cur, want = invTokens(), valid = new Set(want), size = Math.max(G.capacity(), want.length);
+  const L = (c.inv || []).map(t => t && valid.has(t) ? t : null), placed = new Set();
+  for(let i = 0; i < L.length; i++){ if(!L[i]) continue; if(i >= size || placed.has(L[i])) L[i] = null; else placed.add(L[i]); }
+  L.length = size; for(let i = 0; i < size; i++) if(L[i] === undefined) L[i] = null;
+  for(const t of want) if(!placed.has(t)){ const i = L.indexOf(null); if(i >= 0) L[i] = t; placed.add(t); }
+  c.inv = L; return L; }
+const tokGear = t => S.cur.gear.find(x => "g:" + x.id === t);
+const tokItem = t => { const [, k, j] = t.split(":"); return {k, n: Math.min(stackMax(k), (S.cur.bag[k] || 0) - (+j) * stackMax(k))}; };
+function toggleBags(){ if(!running) return; bagsOpen = !bagsOpen; invSure = null; hideTip(); renderBags(); }
+function renderBags(){
+  const el = $("bags"); el.hidden = !bagsOpen || !running; if(el.hidden) return;
+  el.classList.toggle("side", !$("panel").hidden);
+  const c = S.cur, L = invLayout(), cap = G.capacity(), used = G.slotsUsed(), B = G.bagsOf();
+  let h = `<div class="bh"><b>Inventory</b><span class="muted">${used} / ${cap} slots</span><button class="x" data-inv="close">✕</button></div><div id="bagbar">`;
+  h += `<div class="bb on" data-tipbag="pack">${itemImg("bag6").replace("<img", '<img style="filter:hue-rotate(-20deg) saturate(.6)"')}<b>${BACKPACK}</b></div>`;
+  B.forEach((k, i) => { h += k ? `<div class="bb on" data-bag="${i}" data-tipbag="${i}" draggable="true">${itemImg(k)}<b>${ITEMS[k].slots}</b></div>` : `<div class="bb" data-bag="${i}" data-tipbag="${i}"></div>`; });
+  h += `</div><div class="bgrid">`;
+  L.forEach((t, i) => { const over = i >= cap ? " over" : "";
+    if(!t){ h += `<div class="bs${over}" data-i="${i}"></div>`; return; }
+    if(t[0] === "g"){ const it = tokGear(t); h += `<div class="bs${over}" data-i="${i}" data-t="${t}" draggable="true">${gearImg(it)}</div>`; return; }
+    const {k, n} = tokItem(t); h += `<div class="bs${over}" data-i="${i}" data-t="${t}" draggable="true">${itemImg(k)}${n > 1 ? `<b>${n}</b>` : ""}</div>`; });
+  h += `</div>`;
+  if(used > cap) h += `<div class="bwarn">Your bags are over capacity. Sell or destroy ${used - cap} item${used - cap === 1 ? "" : "s"} to loot again.</div>`;
+  const qk = Object.keys(c.qbag || {}).filter(k => c.qbag[k] > 0 && QITEMS[k]);
+  if(qk.length) h += `<div class="bq"><span class="muted">Quest items:</span> ${qk.map(k => `<span>${QITEMS[k].name}${c.qbag[k] > 1 ? " ×" + c.qbag[k] : ""}</span>`).join("")}</div>`;
+  if(invSure){ const nm = invSure[0] === "g" ? (tokGear(invSure) || {}).n : ITEMS[tokItem(invSure).k].name;
+    h += `<div class="bsure">Destroy <b>${nm}</b>? <button class="sbtn" data-inv="yes">Destroy</button><button class="sbtn" data-inv="no">Cancel</button></div>`; }
+  h += `<div class="bf"><span><b>${c.gold}</b> gold</span><button class="sbtn" data-inv="sort">Sort</button><div id="bagbin" data-bin="1">Destroy</div></div>`;
+  el.innerHTML = h;
+}
+// right-click: sell at a merchant, offer in a trade, otherwise use, equip or put on the bag
+function invUse(t){
+  const vend = panelTab === "npc" && talkNpc && talkNpc.role === "vendor", trade = panelTab === "trade" && CO.TR.open;
+  if(t[0] === "g"){ const it = tokGear(t); if(!it) return; if(vend) Q.sellGear(it.id); else if(trade) CO.offerGear(it.id); else G.equipGear(it.id); }
+  else { const {k, n} = tokItem(t), I = ITEMS[k];
+    if(vend) Q.sellItem(k, n); else if(trade) CO.offerItem(k, n);
+    else if(I.kind === "use") G.useItem(k); else if(I.kind === "bag") G.equipBag(k); else err("This item cannot be used"); }
+  hideTip(); refresh(); }
+function invTip(t){ if(t[0] === "g"){ const it = tokGear(t); return it ? gearTip(it) : ""; }
+  const {k, n} = tokItem(t), I = ITEMS[k], vend = panelTab === "npc" && talkNpc && talkNpc.role === "vendor";
+  const hint = vend ? "Right-click to sell." : I.kind === "use" ? "Right-click to use." : I.kind === "bag" ? "Right-click to equip in a free bag slot." : "";
+  return `<h4>${I.name}</h4><div class="m">${KIND_NAME[I.kind] || ""}${stackMax(k) > 1 ? ` · stacks to ${stackMax(k)}` : ""}</div>${I.desc ? I.desc + "<br>" : ""}<span class="muted">Sell price: ${I.sell} gold${n > 1 ? ` each (${I.sell * n} gold)` : ""}.</span>${hint ? `<div class="m" style="margin-top:4px">${hint}</div>` : ""}`; }
+function sortBags(){ const c = S.cur, rank = {use: 0, bag: 1, ore: 2, herb: 3, junk: 4}, want = invTokens();
+  want.sort((a, b) => { if(a[0] !== b[0]) return a[0] === "g" ? -1 : 1;
+    if(a[0] === "g"){ const x = tokGear(a), y = tokGear(b); return y.q - x.q || SLOT_ORDER.indexOf(x.slot) - SLOT_ORDER.indexOf(y.slot) || y.il - x.il; }
+    const x = tokItem(a).k, y = tokItem(b).k; return (rank[ITEMS[x].kind] ?? 9) - (rank[ITEMS[y].kind] ?? 9) || ITEMS[x].name.localeCompare(ITEMS[y].name) || a.localeCompare(b); });
+  c.inv = want; save(); renderBags(); }
+{ const el = $("bags");
+  el.addEventListener("click", e => { const b = e.target.closest("[data-inv]"); if(!b) return; const a = b.dataset.inv;
+    if(a === "close"){ bagsOpen = false; renderBags(); hideTip(); } else if(a === "sort") sortBags();
+    else if(a === "yes" && invSure){ const t = invSure; invSure = null; if(t[0] === "g"){ const it = tokGear(t); if(it) G.destroyGear(it.id); } else { const {k, n} = tokItem(t); G.destroyItem(k, n); } renderBags(); }
+    else if(a === "no"){ invSure = null; renderBags(); } });
+  el.addEventListener("contextmenu", e => { e.preventDefault(); const s = e.target.closest("[data-t]"); if(s) return invUse(s.dataset.t); const bb = e.target.closest("[data-bag]"); if(bb) G.unequipBag(+bb.dataset.bag); });
+  el.addEventListener("mousemove", e => { const s = e.target.closest("[data-t]"); if(s) return showTipAt(e, invTip(s.dataset.t));
+    const bb = e.target.closest("[data-tipbag]"); if(bb){ const v = bb.dataset.tipbag, k = v === "pack" ? null : G.bagsOf()[+v];
+      return showTipAt(e, v === "pack" ? `<h4>Backpack</h4>${BACKPACK} slots.` : k ? `<h4>${ITEMS[k].name}</h4>${ITEMS[k].slots} slots.<div class="m" style="margin-top:4px">Right-click to remove (the bag must be empty enough).</div>` : `<h4>Bag slot</h4>Drag a bag here, or right-click a bag in your inventory.`); }
+    hideTip(); });
+  el.addEventListener("mouseleave", hideTip);
+  el.addEventListener("dragstart", e => { const s = e.target.closest("[data-t]"), bb = e.target.closest("[data-bag]"); hideTip();
+    if(s) e.dataTransfer.setData("text/plain", JSON.stringify({inv: s.dataset.t})); else if(bb) e.dataTransfer.setData("text/plain", JSON.stringify({bagslot: +bb.dataset.bag})); });
+  el.addEventListener("dragover", e => { if(e.target.closest(".bs,[data-bag],[data-bin]")) e.preventDefault(); });
+  el.addEventListener("drop", e => { e.preventDefault(); let d; try{ d = JSON.parse(e.dataTransfer.getData("text/plain")); }catch(_){ return; } if(!d) return;
+    const s = e.target.closest(".bs"), bb = e.target.closest("[data-bag]"), bin = e.target.closest("[data-bin]"), L = S.cur.inv;
+    if(d.bagslot != null && s){ G.unequipBag(d.bagslot); return; }
+    if(!d.inv) return;
+    if(bin){ invSure = d.inv; renderBags(); return; }
+    if(bb){ if(d.inv[0] === "i" && ITEMS[tokItem(d.inv).k].kind === "bag") G.equipBag(tokItem(d.inv).k, +bb.dataset.bag); else err("Only bags go in bag slots"); return; }
+    if(s){ const from = L.indexOf(d.inv), to = +s.dataset.i; if(from < 0 || from === to) return; [L[from], L[to]] = [L[to], L[from]]; save(); renderBags(); } }); }
+
+// ---------------------------------------------------------------- loot window: right-click a glowing corpse (Shift+right-click loots everything)
+let lootM = null, lootAt = null;
+const hasLoot = m => !!(m && m.dead && ((CO.canLoot(m) && !G.lootEmpty(m.loot)) || (m.qloot && Object.values(m.qloot).some(n => n > 0))));
+function lootRows(m){ const out = [], L = CO.canLoot(m) ? m.loot : null;
+  if(L && L.gold) out.push({what: ["gold"], html: `<img src="${iconURL("sun", "#e0b84a")}"><span><b style="color:#ffd36b">${L.gold} gold</b></span>`});
+  for(const [k, n] of Object.entries(m.qloot || {})) if(n > 0 && QITEMS[k]) out.push({what: ["q", k], html: `<img src="${iconURL("star", "#e6bd5c")}"><span><b style="color:#ffe08a">${QITEMS[k].name}</b>${n > 1 ? ` ×${n}` : ""}<small>Quest item</small></span>`});
+  if(L) for(const [k, n] of Object.entries(L.items)) if(n > 0 && ITEMS[k]) out.push({what: ["item", k], html: `${itemImg(k)}<span><b>${ITEMS[k].name}</b>${n > 1 ? ` ×${n}` : ""}</span>`});
+  if(L) for(const it of L.gear) out.push({what: ["gear", it.id], tip: it, html: `${gearImg(it)}<span><b style="color:${QUAL[it.q].color}">${it.n}</b><small>${slotName(it.slot, it.wt, S.cur.cls)} · level ${it.il}</small></span>`});
+  return out; }
+function openLoot(m, e){ lootM = m; lootAt = e ? {x: e.clientX, y: e.clientY} : null; renderLoot(); }
+function closeLoot(){ lootM = null; $("lootwin").hidden = true; hideTip(); }
+function renderLoot(){ const el = $("lootwin"); if(!lootM) return closeLoot(); const rows = lootRows(lootM); if(!rows.length) return closeLoot();
+  el.innerHTML = `<div class="bh"><b>${lootM.name}</b><button class="x" data-loot="close">✕</button></div>` + rows.map((r, i) => `<div class="lr" data-lr="${i}">${r.html}</div>`).join("") + `<div class="bf"><button class="sbtn pri" data-loot="all">Loot all</button></div>`;
+  el.hidden = false; if(lootAt){ el.style.left = clamp(lootAt.x + 16, 8, innerWidth - 270) + "px"; el.style.top = clamp(lootAt.y - 30, 8, innerHeight - el.offsetHeight - 8) + "px"; } }
+function takeLootRow(m, what){ if(what[0] === "q"){ Q.lootQItem(m, what[1]); return true; } return CO.takeLoot(m, what); }
+function lootAll(m){ for(const r of lootRows(m)) if(!takeLootRow(m, r.what)) break; renderLoot(); refresh(); }
+{ const el = $("lootwin");
+  el.addEventListener("click", e => { const b = e.target.closest("[data-loot]"); if(b){ if(b.dataset.loot === "close") closeLoot(); else if(lootM) lootAll(lootM); return; }
+    const r = e.target.closest("[data-lr]"); if(r && lootM){ const row = lootRows(lootM)[+r.dataset.lr]; if(row) takeLootRow(lootM, row.what); hideTip(); renderLoot(); refresh(); } });
+  el.addEventListener("contextmenu", e => { e.preventDefault(); const r = e.target.closest("[data-lr]"); if(r && lootM){ const row = lootRows(lootM)[+r.dataset.lr]; if(row) takeLootRow(lootM, row.what); hideTip(); renderLoot(); refresh(); } });
+  el.addEventListener("mousemove", e => { const r = e.target.closest("[data-lr]"); const row = r && lootM && lootRows(lootM)[+r.dataset.lr]; if(row && row.tip) showTipAt(e, gearTip(row.tip)); else hideTip(); });
+  el.addEventListener("mouseleave", hideTip); }
+// a corpse with loot for you glows gold (and sparkles now and then)
+const GLOW = new THREE.Color(0xffc84a);
+function corpseGlow(m, on, t){
+  if(on && !m.glowOn){ m.glowOn = true; m.mesh.traverse(o => { if(o.isMesh && o.material && o.material.emissive){ o.userData.glowOrig = o.material; o.material = o.material.clone(); o.material.emissive.copy(GLOW); } }); }
+  if(!on && m.glowOn){ m.glowOn = false; m.mesh.traverse(o => { if(o.isMesh && o.userData.glowOrig){ o.material = o.userData.glowOrig; o.userData.glowOrig = null; } }); }
+  if(on){ const k = 0.35 + Math.sin(t * 4 + m.x) * 0.2; m.mesh.traverse(o => { if(o.isMesh && o.userData.glowOrig) o.material.emissiveIntensity = k; });
+    if((m.sparkT = (m.sparkT || 0) - 1 / 60) <= 0){ m.sparkT = 0.8; G.burst(m.px, m.py, "#ffd36b", 4); } } }
+function clearCorpse(m){ m.loot = null; m.lootIds = null; m.qloot = null; m.goneT = 0; if(m.glowOn) corpseGlow(m, false, 0); if(lootM === m) closeLoot(); }
+// characters from before bags: their old things are put into bags so nothing is lost
+function bagsForOldChar(c){ if(c.bags) return; c.bags = [null, null, null, null]; let need = G.slotsUsed() - BACKPACK; if(need <= 0) return;
+  const sizes = [6, 8, 10, 12, 14, 16]; for(let i = 0; i < 4 && need > 0; i++){ const s = sizes.find(x => x >= Math.ceil(need / (4 - i))) || 16; c.bags[i] = "bag" + s; need -= s; }
+  log("Your belongings have been packed into bags.", "#e6bd5c"); }
+
 // ---------------------------------------------------------------- dungeon loot rolls: Need / Greed / Pass (30 sec)
 const rollEls = new Map();
 function rollShow(d){ if(rollEls.has(d.rid)) return; const it = d.item, el = document.createElement("div"); el.className = "rollbox";
@@ -1333,8 +1450,8 @@ $("chatin").addEventListener("keydown", e => { e.stopPropagation();
 $("chatin").addEventListener("blur", () => { if(!$("chatin").value.trim()) $("chatbox").hidden = true; });
 function chatLine(name, cls, text){ const d = document.createElement("div"); d.className = "chat"; const b = document.createElement("b"); b.textContent = `[${name}]: `; b.style.color = (CLASSES[cls] || {}).color || "#7fc4ff";
   d.append(b, document.createTextNode(text)); const l = $("log"); l.appendChild(d); while(l.children.length > 8) l.firstChild.remove(); }
-G.initEngine(scene, {tankMult: () => tankMult(), startAim, floatText, log, err, banner, now: () => now, onForm: buildHero, onDeath, buildBar, save, refresh, onKill: k => Q.questKill(k), finishGather, finishMount, dismount, willOfTheDead, evade: m => evade(m)});
-CO.initCoop({scene, hud, log, err, save, floatText, botAu: b => botAuList(b), guestBots: list => guestBotsIn(list), botFx: (...a) => botFx(...a), gbotPos: id => { const b = gBots.get(id); return b ? {x: b.x, z: b.z, mesh: b.mesh} : null; }, rezAt: (x, z, from) => rezAt(x, z, from), chat: chatLine, rollShow, rollHide, explored: (place, by) => Q.friendExplored(place, by), mountMesh: k => MOUNTS[k] || k === "drake" || k === "ship" ? mountModel(k) : null, devApply: (a, v) => devApply(a, v), bots: () => bots, botHurt: (b, dmg, m) => botHurt(b, dmg, m), tankMult: () => tankMult(), toScreen: (...a) => toScreen(...a), refresh: () => { if(panelTab === "coop" || panelTab === "trade") renderPanel(); }, running: () => running,
+G.initEngine(scene, {tankMult: () => tankMult(), startAim, floatText, log, err, banner, now: () => now, onForm: buildHero, onDeath, buildBar, save, refresh, onKill: (k, m) => Q.questKill(k, m), finishGather, finishMount, dismount, willOfTheDead, evade: m => evade(m)});
+CO.initCoop({scene, hud, log, err, save, floatText, lootChanged: m => { if(lootM === m) renderLoot(); }, botAu: b => botAuList(b), guestBots: list => guestBotsIn(list), botFx: (...a) => botFx(...a), gbotPos: id => { const b = gBots.get(id); return b ? {x: b.x, z: b.z, mesh: b.mesh} : null; }, rezAt: (x, z, from) => rezAt(x, z, from), chat: chatLine, rollShow, rollHide, explored: (place, by) => Q.friendExplored(place, by), mountMesh: k => MOUNTS[k] || k === "drake" || k === "ship" ? mountModel(k) : null, devApply: (a, v) => devApply(a, v), bots: () => bots, botHurt: (b, dmg, m) => botHurt(b, dmg, m), tankMult: () => tankMult(), toScreen: (...a) => toScreen(...a), refresh: () => { if(panelTab === "coop" || panelTab === "trade") renderPanel(); }, running: () => running,
   openTrade: () => { if(panelTab !== "trade"){ panelTab = "trade"; $("panel").hidden = false; } renderPanel(); }, gearImg: it => gearImg(it), itemImg: k => itemImg(k),
   leaveCrypt: () => exitDungeon(), respawnVis, novaVis: (m, t) => novaVis(m, t), zoneVis: (m, l) => zoneVis(m, l), bossSync: (m, f) => bossSync(m, f),
   someoneEnters: () => {}});
@@ -1379,6 +1496,7 @@ addEventListener("keydown", e => {
   down.add(e.code);
   // Esc: close a window, then cancel a cast, then clear the target, then open the menu
   if(e.code === "Escape" && aim){ endAim(); return; }
+  if(e.code === "Escape" && (lootM || bagsOpen)){ if(lootM) closeLoot(); else toggleBags(); return; }
   if(e.code === "Escape"){ if(!$("bigmap").hidden) toggleMap(); else if(!$("gmenu").hidden) closeGameMenu(); else if(!$("panel").hidden) closePanel(); else if(P.casting) G.cancelCast(); else if(P.target || P.ftarget || P.selfT || P.petSel){ P.target = null; P.auto = false; P.selfT = false; P.petSel = false; CO.select(null); } else openGameMenu(); return; }
   if(!$("gmenu").hidden) return;
   const combo = K.comboOf(e); if(!combo) return;
@@ -1407,6 +1525,7 @@ function pick(e){ mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerH
   const test = (o, h, rad, res) => { pickSphere.center.set(o.x, height(o.x, o.z) + h / 2, o.z); pickSphere.radius = Math.max(rad, h * 0.42);
     if(R.intersectSphere(pickSphere, pickHit)){ const d = pickHit.distanceTo(R.origin); if(d < bd){ bd = d; best = res; } } };
   for(const m of mobs) if(!m.dead && m.inScene && near(m)) test(m, m.mesh.userData.height || 2, (m.r || 0.5) + 0.25, {mob: m});
+  for(const m of mobs) if(m.dead && m.inScene && m.mesh.visible && near(m) && hasLoot(m)) test(m, 1.2, (m.r || 0.5) + 0.5, {corpse: m});   // corpses with loot
   if(!P.ghost){ for(const n of npcs) if(n.mesh.visible && near(n)) test(n, n.mesh.userData.height || 2.2, 0.6, {use: n}); }
   for(const r of Object.values(CO.COOP.remotes)) if(r.mesh && r.mesh.visible){ const at = CO.corpse(r); if(near(at)) test(at, r.gh ? 0.8 : r.mesh.userData.height || 2.2, 0.6, {friend: r}); }
   for(const b of bots) if(near(b)) test(b, b.mesh.userData.height || 2.2, 0.6, {friend: {id: b.id, bot: true}});                // companions
@@ -1417,7 +1536,7 @@ function pick(e){ mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerH
   if(P.ghost) for(const gy of graveyards) gy.mesh.traverse(o => { if(o.isMesh) meshes.push(o); });                // a spirit can talk to the Spirit Guide
   const hm = ray.intersectObjects(meshes, false)[0];
   if(hm && hm.distance < bd){ const u = hm.object.userData; if(u.npc) return {use: u.npc}; if(u.node) return {use: u.node}; }
-  if(best && (best.mob || best.pet || best.friend || best.use)) return best;
+  if(best && (best.mob || best.corpse || best.pet || best.friend || best.use)) return best;
   // the ground: step along the ray until it goes below the land (or the dungeon floor), then narrow it down
   const o = R.origin, dv = R.direction, under = t => { const x = o.x + dv.x * t, z = o.z + dv.z * t; return o.y + dv.y * t <= height(x, z); };
   let a = 0, b = 0; for(let t = 1; t < 400; t += 1){ if(under(t)){ a = t - 1; b = t; break; } } if(!b) return null;
@@ -1505,6 +1624,7 @@ renderer.domElement.addEventListener("pointerup", e => {
   if(e.button !== 2 || !rmb.down) return; rmb.down = false; renderer.domElement.style.cursor = "";
   if(rmb.moved > 4 || (P.dead && !P.ghost) || !running || P.flying) return;                                   // (a spirit can still right-click the Spirit Guide)                                                     // it was a camera turn, not a click
   const h = pick(e); if(!h) return;
+  if(h.corpse){ if(distU(P, h.corpse) > USE_RANGE + (h.corpse.r || 0.5)) return err("Too far away to loot"); if(e.shiftKey) lootAll(h.corpse); else openLoot(h.corpse, e); return; }
   if(h.mob) startAttack(h.mob); else if(h.use) useThing(h.use); else if(h.friend && !h.friend.bot) CO.tradeRequest(h.friend.id);   // right-click a friend: ask to trade
 });
 
@@ -1519,7 +1639,8 @@ function moveMob(m, gx, gz, speed, dt){            // walks around houses, rocks
 function updMob(m, dt){
   m.flash = Math.max(0, m.flash - dt); m.attackAnim = Math.max(0, m.attackAnim - dt * 3);
   if(m.dead){ if(m.zones && m.zones.length) clearZones(m); m.deadT += dt; if(!m.mesh.userData.ownDeath) m.mesh.rotation.z = Math.min(1.4, m.deadT * 4);   // tips over, then sinks and respawns
-    if(m.deadT > 4) m.mesh.position.y -= dt * 0.6; if(m.deadT > 6) m.mesh.visible = false; if(!m.dg && !CO.guestMob(m) && !(m.night && (m.nightGone || !nightNow)) && m.deadT > (m.elite ? RESPAWN_ELITE : RESPAWN)) respawn(m); return; }
+    const keep = hasLoot(m); m.goneT = keep ? 0 : (m.goneT || 0) + dt;                     // a corpse with loot stays until it is looted (or the monster comes back)
+    if(m.deadT > 4 && m.goneT > 1) m.mesh.position.y -= dt * 0.6; if(m.deadT > 6 && m.goneT > 3) m.mesh.visible = false; if(!m.dg && !CO.guestMob(m) && !(m.night && (m.nightGone || !nightNow)) && m.deadT > (m.elite ? RESPAWN_ELITE : RESPAWN)) respawn(m); return; }
   if(CO.guestMob(m)){ CO.guestUpd(m, dt); return; }                                        // a friend hosts this monster: just follow what they send
   const dp = P.dead || P.flying || !running ? 1e9 : distU(m, P);
   m.moving = false;
@@ -1630,7 +1751,7 @@ function novaVis(m, nv){ const t = nv ? nv[0] : 0; if(t > 0){ if(!m.nova){ const
       const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: 0xff3a2a, transparent: true, opacity: 0.35, depthWrite: false})); scene.add(mesh); m.nova = {t, mesh}; }
     m.nova.t = t; m.nova.x = nv[1]; m.nova.z = nv[2]; m.nova.mesh.position.set(nv[1], height(nv[1], nv[2]) + 0.1, nv[2]); m.nova.mesh.scale.setScalar(1 - t / m.K.nova.warn * 0.85); }
   else if(m.nova) clearNova(m); }
-function respawnVis(m){ m.dead = false; m.deadT = 0; m.mesh.visible = true; m.mesh.rotation.z = 0; }
+function respawnVis(m){ clearCorpse(m); m.dead = false; m.deadT = 0; m.mesh.visible = true; m.mesh.rotation.z = 0; }
 function clearNova(m){ if(m.nova){ scene.remove(m.nova.mesh); m.nova.mesh.geometry.dispose(); m.nova = null; } }
 function novaBlast(m){ const N = m.K.nova, at = {x: m.nova.x, z: m.nova.z}; G.ring(at.x * PXU, at.z * PXU, N.r * PXU, N.atTarget ? "#a8a08a" : "#ff5a2a"); G.burst(at.x * PXU, at.z * PXU, N.atTarget ? "#8a8070" : "#ff7a3a", 30);
   for(const c of CO.cands(m)) if(distU(at0(c), at) < N.r) CO.mobAttack(m, c, m.dmg * N.dmg * (m.weakT > 0 ? 0.8 : 1), "spell");       // everyone standing in it
@@ -2063,12 +2184,14 @@ function update(dt){
   { const pt = G.getPet(); if(pt){ pt.mesh.visible = !(pt.dead && pt.deadT > 3) && !P.flying; pt.mesh.position.set(pt.x, height(pt.x, pt.z), pt.z); pt.mesh.rotation.set(0, pt.rot, pt.dead ? Math.min(1.4, pt.deadT * 4) : 0);
     pt.mesh.userData.animate(pt.walk, pt.moving, pt.attackAnim); } }
   frameNo++;
+  if(lootM && (!lootM.dead || distU(P, lootM) > 6 || !running)) closeLoot();                // walked away from the corpse
   for(const m of mobs){
     // Polymorph: the monster is shown as a sheep (and back again when it breaks)
     const sheep = m.polyT > 0 && !m.dead;
     if(sheep && !m.sheep){ m.sheep = makeSheep(); m.sheep.traverse(o => { if(o.isMesh) o.userData.mob = m; }); if(m.inScene) scene.add(m.sheep); m.mesh.visible = false; G.burst(m.px, m.py, "#e8d8ff", 12); }
     else if(!sheep && m.sheep){ scene.remove(m.sheep); m.sheep = null; if(!m.dead) m.mesh.visible = true; G.burst(m.px, m.py, "#e8d8ff", 12); }
     if(m.sheep){ m.sheep.position.set(m.x, height(m.x, m.z), m.z); m.sheep.rotation.y = m.rot; m.sheep.userData.animate(m.walk, m.moving, 0); continue; }
+    if(m.dead && m.inScene) corpseGlow(m, m.mesh.visible && hasLoot(m), now); else if(m.glowOn) corpseGlow(m, false, 0);
     if(!m.inScene || (m.dead && m.deadT > 4)) continue; m.mesh.position.set(m.x, height(m.x, m.z), m.z); m.mesh.rotation.y = m.rot;
     if(!m.dead && !m.moving && m.attackAnim <= 0 && Math.hypot(m.x - P.x, m.z - P.z) > 30 && (frameNo + m.mesh.id) % 2) continue;   // far, idle monsters animate every other frame
     m.mesh.userData.animate(m.walk, m.moving, m.attackAnim, null, {dead: m.dead, kind: m.mesh.userData.caster ? "cast" : "melee"});
@@ -2115,5 +2238,5 @@ initDev({rezAt: (x, z, from) => rezAt(x, z, from), update, save, refresh, buildB
   makeMob: (kind, p, lvl) => { const m = makeMob(kind, p, lvl, rng(7)); m.dev = true; return m; },
   removeMob: m => { const i = mobs.indexOf(m); if(i >= 0) mobs.splice(i, 1); scene.remove(m.mesh); const pl = plates.get(m); if(pl){ pl.remove(); plates.delete(m); } if(P.target === m) P.target = null; },
   restore: c => { G.clearFx(); play(c); }});
-window.R2 = {renderer, bots: () => bots, guestBots: l => guestBotsIn(l), rezAt, hero: () => hero, startFlight: h => startFlight(h), startVoyage: () => startVoyage(), perchDrakes, flyTune: (p, s) => { FLY_PITCH = p; FLY_SEAT = s; }, buildMount: () => buildMount(), setReachFrom, graveyards, pick, LAIRS, DOORS, hubSpot, HUBS, KINDS, zoneAt, reachable, DUNGEONS, EXPLORE, CO, portals, findPath, ABL: id => AB[id].lvl, screenOf: n => toScreen(n.x, height(n.x, n.z) + 1.2, n.z), buildBar, closePanel, npcs, nodes, Q, talkTo, useThing, renderPanel, togglePanel, scene, P, S, cam, mobs, height, update, startAttack, play, showChars, G, tryUse: G.tryUse, steer};   // handy for testing in the browser console
+window.R2 = {openLoot, lootAll, hasLoot, toggleBags, pick, refresh, renderer, bots: () => bots, guestBots: l => guestBotsIn(l), rezAt, hero: () => hero, startFlight: h => startFlight(h), startVoyage: () => startVoyage(), perchDrakes, flyTune: (p, s) => { FLY_PITCH = p; FLY_SEAT = s; }, buildMount: () => buildMount(), setReachFrom, graveyards, pick, LAIRS, DOORS, hubSpot, HUBS, KINDS, zoneAt, reachable, DUNGEONS, EXPLORE, CO, portals, findPath, ABL: id => AB[id].lvl, screenOf: n => toScreen(n.x, height(n.x, n.z) + 1.2, n.z), buildBar, closePanel, npcs, nodes, Q, talkTo, useThing, renderPanel, togglePanel, scene, P, S, cam, mobs, height, update, startAttack, play, showChars, G, tryUse: G.tryUse, steer};   // handy for testing in the browser console
 requestAnimationFrame(loop);

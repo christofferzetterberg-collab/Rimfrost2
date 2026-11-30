@@ -1,7 +1,7 @@
 // Quests, trainers and shops: the rules (the windows you see live in main.js).
 import {P, S} from "./state.js";
 import {AB, CLASSES} from "./rimdata.js";
-import {QUESTS, QITEMS, NPCS, GOODS, GATHER, PROF, PROF_MAX, trainCost, respecCost} from "./content.js";
+import {QUESTS, QITEMS, NPCS, GOODS, BAG_GOODS, GATHER, PROF, PROF_MAX, trainCost, respecCost} from "./content.js";
 import {EXPLORE} from "./worlddata.js";
 import {ITEMS, SLOT_ORDER, CLASS_OFF, GEAR_MAX, makeGear, mulberry, hashStr, gearPrice, gearSell} from "./items.js";
 import * as G from "./engine.js";
@@ -48,6 +48,7 @@ export function abandonQuest(id){ const q = qById(id); if(!q || !qActive(q)) ret
   for(const o of q.obj) if(o[0] === "collect" || o[0] === "loot") delete qb()[o[1]]; H.log(`Abandoned: ${q.name}`, "#93a4ad"); H.save(); H.refresh(); }
 export function turnIn(id){
   const q = qById(id); if(!qReady(q)) return;
+  { const need = (q.items ? Object.keys(q.items).length : 0) + (questGearQ(q) >= 0 ? 1 : 0); if(G.freeSlots() < need) return H.err("Your bags are full"); }
   for(const o of q.obj) if(o[0] === "collect" || o[0] === "loot"){ qb()[o[1]] -= o[2]; if(qb()[o[1]] <= 0) delete qb()[o[1]]; }
   const xp = qXP(q), gold = qGold(q);
   qs()[id].state = "done"; C().gold += gold;
@@ -59,7 +60,7 @@ export function turnIn(id){
   G.gainXP(xp); H.save(); H.refresh();
 }
 // a reward you choose: take one of the three pieces
-export function takePick(i){ const p = C().pick; if(!p || !p.items[i]) return; if(C().gear.length >= GEAR_MAX) return H.err("Your bag is full");
+export function takePick(i){ const p = C().pick; if(!p || !p.items[i]) return; if(G.freeSlots() < 1) return H.err("Your bags are full");
   G.gainGear(p.items[i], "Quest reward"); delete C().pick; H.save(); H.refresh(); }
 // places to explore: walking close enough completes the objective
 export function questExplore(x, z){
@@ -73,11 +74,13 @@ export function friendExplored(place, by){ for(const q of QUESTS){ if(!qActive(q
   q.obj.forEach((o, i) => { if(o[0] === "explore" && o[1] === place && s.prog[i] < o[2]) exploreDone(q, i, place, by); }); } }
 function progressLog(q){ if(qReady(q)) H.log(`${q.name} completed. Return to ${npcById(qTurnInNpc(q)).name}.`, "#7be08a"); }
 // a monster died: count kills and roll quest loot
-export function questKill(kind){
+export function questKill(kind, m){
   for(const q of QUESTS){ if(!qActive(q)) continue; const s = qs()[q.id];
     q.obj.forEach((o, i) => {
       if(o[0] === "kill" && o[1] === kind && s.prog[i] < o[2]){ s.prog[i]++; H.log(`${q.name}: ${objName(o)} ${s.prog[i]}/${o[2]}`, "#e6bd5c"); progressLog(q); }
-      if(o[0] === "loot" && o[3] === kind && (qb()[o[1]] || 0) < o[2] && Math.random() < o[4]){ qb()[o[1]] = (qb()[o[1]] || 0) + 1; H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); }
+      if(o[0] === "loot" && o[3] === kind && (qb()[o[1]] || 0) + ((m && m.qloot && m.qloot[o[1]]) || 0) < o[2] && Math.random() < o[4]){
+        if(m){ (m.qloot = m.qloot || {})[o[1]] = (m.qloot[o[1]] || 0) + 1; }                   // quest items wait on the corpse (only for you)
+        else { qb()[o[1]] = (qb()[o[1]] || 0) + 1; H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }
     }); }
   H.refresh();
 }
@@ -102,6 +105,11 @@ export {PROF, PROF_MAX};
 
 // do you still need this quest item?
 export const needsQItem = item => QUESTS.some(q => qActive(q) && q.obj.some(o => (o[0] === "collect" || o[0] === "loot") && o[1] === item && (qb()[item] || 0) < o[2]));
+// a quest item looted from a corpse
+export function lootQItem(m, k){ const n = (m.qloot && m.qloot[k]) || 0; if(!n) return; delete m.qloot[k];
+  qb()[k] = (qb()[k] || 0) + n; H.log(`You receive loot: [${QITEMS[k].name}]${n > 1 ? " ×" + n : ""}.`, "#e6bd5c");
+  for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "loot" && o[1] === k){ H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }); }
+  H.save(); H.refresh(); }
 export function gotQItem(item){ qb()[item] = (qb()[item] || 0) + 1;
   for(const q of QUESTS){ if(!qActive(q)) continue; q.obj.forEach((o, i) => { if(o[0] === "collect" && o[1] === item){ H.log(`${q.name}: ${objName(o)} ${qProg(q, i)}/${o[2]}`, "#e6bd5c"); progressLog(q); } }); }
   H.save(); H.refresh(); }
@@ -120,9 +128,9 @@ export const STARTERS = {druid: ["wrath", "touch"], paladin: ["palstrike", "palh
 export const starterAbilities = cls => (STARTERS[cls] || [G.allBarIdsFor(cls)[0]]).slice();
 
 // ---------------------------------------------------------------- shops
-export function buyGoods(k){ const row = GOODS.find(g => g[0] === k); if(!row) return; if(C().gold < row[1]) return H.err("You don't have enough gold");
+export function buyGoods(k){ const row = [...GOODS, ...BAG_GOODS].find(g => g[0] === k); if(!row) return; if(C().gold < row[1]) return H.err("You don't have enough gold"); if(G.roomFor(k, 1) < 1) return H.err("Your bags are full");
   C().gold -= row[1]; G.addItem(k, 1); H.log(`You bought ${ITEMS[k].name}.`, "#d9e3e7"); H.save(); H.refresh(); }
-export function sellItem(k, all){ const I = ITEMS[k], n = all ? C().bag[k] : 1; if(!I || !C().bag[k]) return;
+export function sellItem(k, all){ const I = ITEMS[k], n = all === true ? C().bag[k] : typeof all === "number" ? Math.min(all, C().bag[k] || 0) : 1; if(!I || !C().bag[k]) return;
   C().gold += I.sell * n; G.removeItem(k, n); H.log(`You sold ${n > 1 ? n + " × " : ""}${I.name} for ${I.sell * n} gold.`, "#d9e3e7"); H.save(); H.refresh(); }
 // junk: gray loot and poor (gray) equipment – never quest items, potions, elixirs, herbs or ore
 export const isJunkGear = it => it.q === 0;
@@ -148,7 +156,7 @@ export function smithStock(npc){
   out.forEach((it, i) => it.id = id + "_" + cls + il + "_" + win + "_" + i);
   const b = C().bought; return b && b.win === win ? out.filter(it => !b.ids.includes(it.id)) : out;
 }
-export function buyGear(it){ const p = gearPrice(it); if(C().gold < p) return H.err("You don't have enough gold"); if(C().gear.length >= GEAR_MAX) return H.err("Your bag is full");
+export function buyGear(it){ const p = gearPrice(it); if(C().gold < p) return H.err("You don't have enough gold"); if(G.freeSlots() < 1) return H.err("Your bags are full");
   const win = stockWindow(); if(!C().bought || C().bought.win !== win) C().bought = {win, ids: []}; C().bought.ids.push(it.id);
   C().gold -= p; G.gainGear({...it, st: {...it.st}, id: Math.random().toString(36).slice(2, 10)}, "You bought"); H.save(); }
 export {trainCost, respecCost, gearPrice, gearSell};

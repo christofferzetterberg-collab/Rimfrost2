@@ -1,5 +1,24 @@
 # Rimfrost 2 – Release notes
 
+## v0.53.0
+
+### New
+- **Bags:** The inventory is now a grid of slots.
+  - A 16-slot backpack plus 4 bag slots.
+  - Goods merchants sell bags of 6, 8 and 10 slots. Monsters drop bags of 6–16 slots.
+  - Right-click a bag to equip it. Drag items to move them; **Sort** and **Destroy** are at the bottom.
+  - Items stack up to 20. Quest items are kept separately.
+- **Corpse loot:** Monsters no longer give loot directly.
+  - Corpses with loot glow. Right-click one to open the loot window; Shift+right-click loots everything.
+  - Corpses with loot stay until they are emptied.
+- **Co-op loot:** The loot is shared.
+  - Gold is split between everyone who shared the kill.
+  - Uncommon (green) gear or better is rolled for with Need / Greed / Pass.
+
+### Changed
+- Existing characters receive bags that fit their current items.
+- A dead pet now stays dead after logging out or reloading. Call it again to bring it back.
+
 ## v0.52.0
 
 ### New
