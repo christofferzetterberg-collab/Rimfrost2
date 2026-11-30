@@ -871,14 +871,37 @@ document.querySelectorAll("#gmenu [data-g]").forEach(b => b.onclick = () => { co
 document.querySelectorAll("#panel .tabs button[data-tab]").forEach(b => b.onclick = () => togglePanel(b.dataset.tab));
 document.querySelector("#panel .tabs .x").onclick = closePanel;
 // item pictures, drawn once per kind and quality
-const GEAR_GLYPH = {dagger: "dagger", sword: "sword", axe: "axe", mace: "hammer", bow: "arrow", rifle: "aim", crossbow: "multi", staff: "star", wand: "spark", shield: "shield", tome: "mind", idol: "leaf", relic: "cross", totemr: "totem",
-  head: "halo", shoulder: "shield", chest: "shield", hands: "fist", legs: "boot", feet: "boot", neck: "bubble", ring: "nova"};
+// gear icons: by weapon type, or by slot and armor type (a cloth hood, a plate helm…)
+const GEAR_GLYPH = {dagger: "dagger", sword: "sword", axe: "axe", mace: "hammer", bow: "bow", rifle: "gun", crossbow: "crossbow", staff: "staff", wand: "wand", shield: "shield", tome: "tome", idol: "idol", relic: "cross", totemr: "totem",
+  head: "helm", shoulder: "pauldron", chest: "chest", hands: "glove", legs: "pants", feet: "boot", neck: "amulet", ring: "ring"};
+const ARMOR_GLYPH = {cloth: {head: "hood", chest: "robe"}, leather: {head: "cap"}};
+const gearGlyph = it => it.wt === "relic" && /Libram/.test(it.n) ? "tome" : (it.arm && ARMOR_GLYPH[it.arm] && ARMOR_GLYPH[it.arm][it.slot]) || GEAR_GLYPH[it.wt || it.slot] || "shield";
 const icoCache = new Map();
 function iconURL(icon, color){ const k = icon + color; if(!icoCache.has(k)){ const cv = document.createElement("canvas"); cv.width = cv.height = 64; drawIcon(cv, icon, color); icoCache.set(k, cv.toDataURL()); } return icoCache.get(k); }
-const gearImg = it => `<img src="${iconURL(GEAR_GLYPH[it.wt || it.slot] || "shield", QUAL[it.q].color === "#ffffff" ? "#8c939a" : QUAL[it.q].color)}" style="border-color:${QUAL[it.q].color}">`;
-const ITEM_GLYPH = {potHp: ["flask", "#d8404a"], potHp2: ["flask", "#d8404a"], potHp3: ["flask", "#d8404a"], potMana: ["flask", "#3f7fe0"], potMana2: ["flask", "#3f7fe0"]};
-const KIND_GLYPH = {bag: ["bag", "#a8783a"], ore: ["crystal", "#9aa0a6"], herb: ["leaf", "#6fae52"]};
-const itemImg = k => `<img src="${iconURL(...(ITEM_GLYPH[k] || (k.startsWith("elixir") ? ["flask", "#e0b84a"] : KIND_GLYPH[ITEMS[k] && ITEMS[k].kind] || ["claw", "#8c7a5a"])))}">`;
+const gearImg = it => `<img src="${iconURL(gearGlyph(it), QUAL[it.q].color === "#ffffff" ? "#8c939a" : QUAL[it.q].color)}" style="border-color:${QUAL[it.q].color}">`;
+// item icons: potions and elixirs by key, everything else by what its name says it is
+const ITEM_GLYPH = {potHp: ["flask", "#d8404a"], potHp2: ["flask", "#d8404a"], potHp3: ["flask", "#d8404a"], potMana: ["flask", "#3f7fe0"], potMana2: ["flask", "#3f7fe0"],
+  copper: ["ore", "#c07a4a"], iron: ["ore", "#9aa0a6"], goldore: ["ore", "#e0b84a"], obsidian: ["ore", "#4a3a5a"], rimkr: ["crystal", "#8fd8ff"],
+  ang: ["flower", "#e8c840"], silver: ["leaf", "#b8c8d0"], drake: ["flower", "#d84a3a"], fireflower: ["flower", "#ff8a3a"], moonbloom: ["flower", "#a88ae0"], iceflower: ["flower", "#8fd8ff"], graveflower: ["flower", "#8a7aa0"],
+  crown: ["crown", "#e0b84a"], dreadcrown: ["crown", "#8a5ac0"], ember: ["claw", "#ff8a3a"], cinder: ["ore", "#5a4a44"], junglefetish: ["totem", "#6a9a4a"], sunglass: ["gem", "#ffd36b"], voidshard: ["shard", "#a77bff"], shard: ["shard", "#8fd8ff"],
+  dust: ["dust", "#9fd6ff"], glowdust: ["dust", "#d8f0a0"], wraithsand: ["dust", "#8a7aaa"], heart: ["heart", "#8fd8ff"], dewdrop: ["drop", "#8fd8ff"], wispglow: ["lantern", "#d8f0a0"], seacharts: ["scroll", "#d8c8a0"],
+  icecore: ["gem", "#8fd8ff"], magmacore: ["gem", "#ff7a3a"], voidcore: ["gem", "#a77bff"], golemheart: ["gem", "#e0b84a"], stoneheart: ["gem", "#9aa0a6"], bellmetal: ["shard", "#c8a060"],
+  stonewing: ["wings", "#8a8f98"], crabgrit: ["dust", "#d8b8a0"], obeliskshard: ["shard", "#9aa0a6"], haggaeye: ["eye", "#8fd8ff"], glowseed: ["sprout", "#d8f0a0"]};
+const NAME_GLYPH = [[/key/i, "key", "#c8a050"], [/pelt|hide|fur|skin|bristle/i, "pelt", "#8a6a48"], [/tusk/i, "tusk", "#e8dcc0"], [/tooth|fang/i, "tooth", "#e8dcc0"], [/claw/i, "claw", "#c8b090"],
+  [/antler/i, "antler", "#c8a878"], [/thorn|spike/i, "thorns", "#7a9a4a"], [/horn/i, "horn", "#a8c8e0"], [/stinger/i, "stinger", "#c8784a"], [/silk/i, "silk", "#e8e8f0"],
+  [/venom|gland|\bsac\b|sample/i, "drop", "#6ac04a"], [/\bring\b|signet/i, "ring", "#e0c060"], [/amulet|charm|talisman|badge/i, "amulet", "#c8a050"], [/rune|sigil|plaque|brand|obelisk/i, "rune", "#8a8f98"],
+  [/banner/i, "banner", "#a03a32"], [/cloth/i, "cloth", "#8a8070"], [/dust|grit|sand|meal/i, "dust", "#c8b8a0"], [/shell/i, "shell", "#c87a5a"], [/doubloon|coin/i, "coin", "#d8b040"],
+  [/crystal|glass|moonstone|stone/i, "gem", "#a8c8e0"], [/candle/i, "candle", "#e8d8a0"], [/lantern|light/i, "lantern", "#ffd060"], [/tail/i, "tail", "#b09080"], [/\bear\b/i, "ear", "#7a9a4a"],
+  [/wing/i, "wings", "#8a8f98"], [/scale|plate/i, "dscale", "#6a9a8a"], [/map|chart|report|orders|plans/i, "scroll", "#d8c8a0"], [/crate|cargo|supply|goods|offering/i, "crate", "#a8783a"],
+  [/sack|pack/i, "sack", "#b8a070"], [/tome/i, "tome", "#5a3a6a"], [/harp/i, "harp", "#d8b060"], [/urn/i, "urn", "#8a7a6a"], [/waterskin|grease/i, "jar", "#a8783a"], [/totem|fetish/i, "totem", "#a8783a"],
+  [/tools|hammer/i, "hammer", "#9aa0a6"], [/trap/i, "trap", "#9aa0a6"], [/mushroom/i, "mushroom", "#c87a5a"], [/seed/i, "sprout", "#d8f0a0"], [/eye/i, "eye", "#8fd8ff"], [/essence/i, "spark", "#a8a0d8"], [/heart/i, "heart", "#c03a3a"]];
+const TINT = [[/frost|ice|rime/i, "#a8d0e8"], [/shadow|void|dread/i, "#7a5aa8"], [/singed|ember|ash|magma/i, "#c0603a"], [/moon/i, "#a8a0d8"], [/grave|bone|plague|tainted/i, "#9a9a7a"]];
+function nameGlyph(k, name){ if(ITEM_GLYPH[k]) return ITEM_GLYPH[k]; if(k.startsWith("elixir")) return ["flask", "#e0b84a"];
+  const I = ITEMS[k]; if(I && I.kind === "bag") return ["bag", "#a8783a"];
+  const hit = NAME_GLYPH.find(([re]) => re.test(name || "")); if(!hit) return I && I.kind === "ore" ? ["ore", "#9aa0a6"] : I && I.kind === "herb" ? ["flower", "#6fae52"] : ["sack", "#8c7a5a"];
+  const t = TINT.find(([re]) => re.test(name)); return [hit[1], t && !["gem", "drop", "lantern"].includes(hit[1]) ? t[1] : hit[2]]; }
+const itemImg = k => `<img src="${iconURL(...nameGlyph(k, ITEMS[k] && ITEMS[k].name))}">`;
+const qItemImg = k => `<img src="${iconURL(...nameGlyph(k, QITEMS[k] && QITEMS[k].name))}">`;
 function statLines(it, cmp){
   return Object.keys(STAT_NAME).filter(k => it.st[k] || (cmp && cmp.st[k])).map(k => {
     const v = it.st[k] || 0, unit = (k === "crit" || k === "def") ? "%" : "";
@@ -1410,7 +1433,7 @@ let lootM = null, lootAt = null;
 const hasLoot = m => !!(m && m.dead && ((CO.canLoot(m) && !G.lootEmpty(m.loot)) || (m.qloot && Object.values(m.qloot).some(n => n > 0))));
 function lootRows(m){ const out = [], L = CO.canLoot(m) ? m.loot : null;
   if(L && L.gold) out.push({what: ["gold"], html: `<img src="${iconURL("sun", "#e0b84a")}"><span><b style="color:#ffd36b">${L.gold} gold</b></span>`});
-  for(const [k, n] of Object.entries(m.qloot || {})) if(n > 0 && QITEMS[k]) out.push({what: ["q", k], html: `<img src="${iconURL("star", "#e6bd5c")}"><span><b style="color:#ffe08a">${QITEMS[k].name}</b>${n > 1 ? ` ×${n}` : ""}<small>Quest item</small></span>`});
+  for(const [k, n] of Object.entries(m.qloot || {})) if(n > 0 && QITEMS[k]) out.push({what: ["q", k], html: `${qItemImg(k)}<span><b style="color:#ffe08a">${QITEMS[k].name}</b>${n > 1 ? ` ×${n}` : ""}<small>Quest item</small></span>`});
   if(L) for(const [k, n] of Object.entries(L.items)) if(n > 0 && ITEMS[k]) out.push({what: ["item", k], html: `${itemImg(k)}<span><b>${ITEMS[k].name}</b>${n > 1 ? ` ×${n}` : ""}</span>`});
   if(L) for(const it of L.gear) out.push({what: ["gear", it.id], tip: it, html: `${gearImg(it)}<span><b style="color:${QUAL[it.q].color}">${it.n}</b><small>${slotName(it.slot, it.wt, S.cur.cls)} · level ${it.il}</small></span>`});
   return out; }

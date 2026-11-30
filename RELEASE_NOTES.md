@@ -10,6 +10,7 @@
 - In co-op, friends see beams and heal circles too.
 
 ### Changed
+- **Icons:** Gear, loot, quest items and abilities have icons that match their names, for example a staff for staves, a pelt for pelts, scales for Divine Judgment and a harp for Divine Hymn.
 - **Equipping from bags:** The bag slot glows and shows "Equipped". The item you took off goes into the same slot.
 
 ## v0.53.0
