@@ -273,9 +273,9 @@ function updBots(dt){ const el = $("botparty");
       b.plate.children[1].firstChild.style.width = Math.max(0, b.hp / b.maxHp * 100) + "%";
       const cb = b.plate.children[2], c = !b.dead && b.cast; cb.style.display = c ? "" : "none"; if(c){ cb.firstChild.style.width = Math.min(100, (1 - c.t / c.total) * 100) + "%"; if(cb.lastChild.textContent !== c.name) cb.lastChild.textContent = c.name; } } }
   updBotBar();
-  const html = bots.map(b => `<div class="pmem ${P.ftarget === b.id ? "sel" : ""}" data-bid="${b.id}"><div class="n"><b style="color:${CLASSES[b.cls].color}">${b.name}</b><span>${b.dead ? "Dead" : b.drinking ? "Drinking" : ROLE_NAME[b.role]}</span></div>
-    <div class="bar"><i style="width:${Math.max(0, b.hp / b.maxHp * 100)}%;background:${b.dead ? "#555" : "#3fbf5a"}"></i></div>${usesMana(b) ? `<div class="bar rs"><i style="width:${Math.round(b.mana)}%;background:var(--mana)"></i></div>` : ""}</div>`).join("");
-  if(el.innerHTML !== html) el.innerHTML = html;
+  const html = bots.map(b => `<div class="pmem ${P.ftarget === b.id ? "sel" : ""}${b.dead ? " dead" : ""}" data-bid="${b.id}"><div class="por xs"><canvas width="96" height="96" data-por="b:${b.id}"></canvas></div><div class="ufb"><div class="n"><b style="color:${CLASSES[b.cls].color}">${b.name}</b><span>${b.dead ? "Dead" : b.drinking ? "Drinking" : ROLE_NAME[b.role]}</span></div>
+    <div class="bar"><i style="width:${Math.max(0, b.hp / b.maxHp * 100)}%;background:${b.dead ? "#555" : "#3fbf5a"}"></i></div>${usesMana(b) ? `<div class="bar rs"><i style="width:${Math.round(b.mana)}%;background:var(--mana)"></i></div>` : ""}</div></div>`).join("");
+  if(el.dataset.h !== html){ el.dataset.h = html; el.innerHTML = html; }
   { const pa = $("party"), top = pa.offsetTop + pa.offsetHeight + (pa.innerHTML ? 6 : 0) + "px"; if(el.style.top !== top) el.style.top = top; } }
 // co-op guests: the host's companions, drawn here (the host runs them)
 const gBots = new Map();
@@ -299,9 +299,9 @@ function updGuestBots(dt){ if(!gBots.size) return; const k = Math.min(1, dt * 10
     b.plate.children[1].firstChild.style.width = Math.max(0, b.hp / (b.mhp || 1) * 100) + "%";
     const cb = b.plate.children[2]; cb.style.display = b.cast ? "" : "none"; if(b.cast){ cb.firstChild.style.width = Math.min(100, b.cast[1] * 100) + "%"; if(cb.lastChild.textContent !== b.cast[0]) cb.lastChild.textContent = b.cast[0]; } }
   const el = $("botparty"), list = [...gBots.values()].filter(here);
-  const html = list.map(b => `<div class="pmem ${P.ftarget === b.id ? "sel" : ""}" data-bid="${b.id}"><div class="n"><b style="color:${CLASSES[b.cls].color}">${b.name}</b><span>${b.dead ? "Dead" : b.dr ? "Drinking" : ROLE_NAME[b.role]}</span></div>
-    <div class="bar"><i style="width:${Math.max(0, b.hp / (b.mhp || 1) * 100)}%;background:${b.dead ? "#555" : "#3fbf5a"}"></i></div>${b.role !== "tank" && BOT_KIT[b.cls] ? `<div class="bar rs"><i style="width:${Math.round(b.mana)}%;background:var(--mana)"></i></div>` : ""}</div>`).join("");
-  if(el.innerHTML !== html) el.innerHTML = html;
+  const html = list.map(b => `<div class="pmem ${P.ftarget === b.id ? "sel" : ""}${b.dead ? " dead" : ""}" data-bid="${b.id}"><div class="por xs"><canvas width="96" height="96" data-por="b:${b.id}"></canvas></div><div class="ufb"><div class="n"><b style="color:${CLASSES[b.cls].color}">${b.name}</b><span>${b.dead ? "Dead" : b.dr ? "Drinking" : ROLE_NAME[b.role]}</span></div>
+    <div class="bar"><i style="width:${Math.max(0, b.hp / (b.mhp || 1) * 100)}%;background:${b.dead ? "#555" : "#3fbf5a"}"></i></div>${b.role !== "tank" && BOT_KIT[b.cls] ? `<div class="bar rs"><i style="width:${Math.round(b.mana)}%;background:var(--mana)"></i></div>` : ""}</div></div>`).join("");
+  if(el.dataset.h !== html){ el.dataset.h = html; el.innerHTML = html; }
   { const pa = $("party"), top = pa.offsetTop + pa.offsetHeight + (pa.innerHTML ? 6 : 0) + "px"; if(el.style.top !== top) el.style.top = top; } }
 // a tank (Bear Form, or a Warrior or Paladin with 5 points in Protection) makes 50% more threat
 const tankMult = () => P.form === "bear" || (S.cur.cls === "warrior" && G.treePoints("prot") >= 5) || (S.cur.cls === "paladin" && G.treePoints("pprot") >= 5) ? 1.5 : 1;
@@ -1938,7 +1938,7 @@ function updHUD(dt){
   hud.style.visibility = running ? "" : "hidden";
   if(!running) return;
   const c = S.cur;
-  $("plvl").textContent = "Level " + c.level; $("phpi").style.width = (P.hp / P.maxHp * 100) + "%"; $("phpt").textContent = `${Math.ceil(P.hp)} / ${P.maxHp}`;
+  $("plvl").textContent = "Level " + c.level; $("plvb").textContent = c.level; $("pframe").classList.toggle("dead", !!P.dead); $("phpi").style.width = (P.hp / P.maxHp * 100) + "%"; $("phpt").textContent = `${Math.ceil(P.hp)} / ${P.maxHp}`;
   const rt = G.resType(), rmax = G.maxRes(rt); $("presi").style.width = (P[rt] / rmax * 100) + "%"; $("presi").style.background = `var(--${rt})`; $("prest").textContent = `${Math.floor(P[rt])} / ${rmax}`;
   { const html = P.form === "cat" || S.cur.cls === "rogue" ? Array.from({length: 5}, (_, i) => `<i class="${i < P.cp ? "on" : ""}"></i>`).join("") : ""; if($("pcp").innerHTML !== html) $("pcp").innerHTML = html; }
   setAuras($("pbuffs"), playerAuras());
@@ -1973,6 +1973,7 @@ function updHUD(dt){
     $("thpi").style.width = (t.hp / t.maxHp * 100) + "%"; $("thpt").textContent = `${Math.ceil(t.hp)} / ${t.maxHp}`;
     $("tstate").textContent = t.polyT > 0 ? "Polymorphed" : t.fearT > 0 ? "Feared" : t.stunT > 0 ? "Stunned" : t.rootT > 0 ? "Rooted" : t.slowT > 0 ? "Slowed" : t.state === "chase" ? (P.auto ? "Attacking" : "In combat") : t.state === "return" ? "Evading" : "Calm"; }
   else tf.hidden = true;
+  if(!tf.hidden){ const lv = $("tlvl").textContent.replace("Level ", ""); if($("tlvb").textContent !== lv) $("tlvb").textContent = lv; $("tlvb").style.color = $("tlvl").style.color; }
   // cast bar
   const cb = $("cast");
   if(P.casting){ cb.style.visibility = "visible"; cb.firstElementChild.style.width = ((P.casting.channel ? 1 - P.casting.el / P.casting.total : P.casting.el / P.casting.total) * 100) + "%"; cb.lastElementChild.textContent = P.casting.label; }
@@ -2251,11 +2252,54 @@ function update(dt){
   { const ce = $("clock"), nt = isNight(), txt = running ? `${nt ? "☾" : "☀"} ${clockText()}${nt ? ` · night (${Math.ceil(minutesToDay())} min left)` : daylight() < 1 ? (gameHour() >= 18 ? " · dusk" : " · dawn") : ""}` : "";
     if(ce.textContent !== txt){ ce.textContent = txt; ce.classList.toggle("night", nt); } }
 }
+// ---------------------------------------------------------------- portraits: a live picture of the face in each unit frame (you, your target, your pet, friends and companions)
+// One small camera renders only that character (layer 1) into a texture; one portrait is redrawn per frame, in turn.
+const POR = {S: 96, rt: null, cam: new THREE.PerspectiveCamera(30, 1, 0.05, 40), light: new THREE.PointLight(0xffffff, 0, 0, 0), cache: new Map(), i: 0, box: new THREE.Box3(), v: new THREE.Vector3(), f: new THREE.Vector3(), q: new THREE.Quaternion()};
+POR.cam.layers.set(1); POR.light.layers.set(1); hemi.layers.enable(1); sun.layers.enable(1); scene.add(POR.light);
+POR.lut = new Uint8ClampedArray(256).map((_, i) => { const c = i / 255; return 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055); });   // linear → screen colours
+// who a portrait shows: {mesh, rot} (rot: the way they face, as the game turns them)
+const ME = {get mesh(){ return hero; }, get rot(){ return P.rot; }};
+function porTarget(){ const t = P.target, fr = !t && P.ftarget ? CO.remoteById(P.ftarget) : null;
+  if(t && !t.dead) return t; if(fr) return fr.mesh ? fr : bots.find(b => b.id === fr.id) || gBots.get(fr.id) || null; if(P.selfT) return ME; const pe = G.petSelected() && G.getPet(); return pe || null; }
+function porEnt(key){ if(key === "me") return ME; if(key === "t") return porTarget(); if(key === "pet") return G.getPet();
+  const [k, id] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+  if(k === "r") return CO.COOP.remotes[id] || null; if(k === "b") return bots.find(b => b.id === id) || gBots.get(id) || null; return null; }
+const porMesh = key => { const e = porEnt(key); return e && e.mesh; };
+function porRender(key){
+  const ent = porEnt(key), mesh = ent && ent.mesh; if(!mesh || !mesh.parent) return null; const S = POR.S;
+  if(!POR.rt){ POR.rt = new THREE.WebGLRenderTarget(S, S, {samples: 4}); POR.buf = new Uint8Array(S * S * 4); }
+  mesh.updateMatrixWorld(true); const box = POR.box.setFromObject(mesh), size = box.getSize(POR.v).clone(), pos = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
+  const fwd = ent.rot != null ? POR.f.set(Math.sin(ent.rot), 0, Math.cos(ent.rot)) : POR.f.set(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(POR.q)).setY(0).normalize();
+  if(mesh.userData.porHead === undefined){ let hb = null; mesh.traverse(o => { if(!hb && o.isBone && /^head$/i.test(o.name)) hb = o; }); if(!hb) mesh.traverse(o => { if(!hb && o.isBone && /head/i.test(o.name)) hb = o; }); mesh.userData.porHead = hb; }
+  const hb = mesh.userData.porHead, h = mesh.userData.height || size.y, beast = !!mesh.userData.animal || Math.max(size.x, size.z) > size.y * 1.15;   // a four-legged animal: its head is at the front
+  let tgt, d;
+  if(hb){ tgt = hb.getWorldPosition(new THREE.Vector3()); const hs = Math.max(0.25, Math.min(h * 0.5, box.max.y - tgt.y));   // the head bone sits at the neck; the head reaches up to the top of the model
+    if(beast){ tgt.y += hs * 0.35; tgt.addScaledVector(fwd, hs * 0.35); d = hs * 3.4; } else { tgt.y += hs * 0.45; d = hs * 2.3; } }
+  else if(beast){ tgt = pos.clone().addScaledVector(fwd, Math.max(size.x, size.z) * 0.34).setY(box.max.y - size.y * 0.3); d = size.y * 1.1; }
+  else { tgt = pos.clone().addScaledVector(fwd, 0.04).setY(box.max.y - size.y * 0.14); d = Math.max(0.55, size.y * 0.5); }
+  const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  POR.cam.position.copy(tgt).addScaledVector(fwd, d).addScaledVector(side, d * 0.32).add(new THREE.Vector3(0, d * 0.12, 0)); POR.cam.lookAt(tgt); POR.cam.updateMatrixWorld();
+  POR.light.position.copy(POR.cam.position).add(new THREE.Vector3(0, d * 0.6, 0)); POR.light.intensity = 3.2;
+  mesh.traverse(o => o.layers.enable(1));
+  const bg = scene.background, au = renderer.shadowMap.autoUpdate, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(POR.rt); renderer.clear(); renderer.render(scene, POR.cam); renderer.readRenderTargetPixels(POR.rt, 0, 0, S, S, POR.buf);
+  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = au; scene.background = bg; POR.light.intensity = 0; mesh.traverse(o => o.layers.disable(1));
+  let C = POR.cache.get(key); if(!C){ C = {cv: document.createElement("canvas"), v: 0}; C.cv.width = C.cv.height = S; C.img = C.cv.getContext("2d").createImageData(S, S); POR.cache.set(key, C); }
+  const px = C.img.data, B = POR.buf, L = POR.lut;
+  for(let y = 0; y < S; y++){ const src = (S - 1 - y) * S * 4, dst = y * S * 4; for(let x = 0; x < S * 4; x += 4){ px[dst + x] = L[B[src + x]]; px[dst + x + 1] = L[B[src + x + 1]]; px[dst + x + 2] = L[B[src + x + 2]]; px[dst + x + 3] = B[src + x + 3]; } }
+  C.cv.getContext("2d").putImageData(C.img, 0, 0); C.v++; C.mesh = mesh; return C; }
+function portraits(){
+  if(!running) return; const els = [...document.querySelectorAll("canvas[data-por]")].filter(e => e.offsetParent); if(!els.length) return;
+  const keys = [...new Set(els.map(e => e.dataset.por))]; POR.i = (POR.i + 1) % keys.length;
+  try{ porRender(keys[POR.i]); }catch(e){ console.warn("Portrait not drawn:", e); }
+  for(const el of els){ const k = el.dataset.por, C = POR.cache.get(k), m = porMesh(k);
+    if(!C || C.mesh !== m){ if(el._v !== -1){ el.getContext("2d").clearRect(0, 0, el.width, el.height); el._v = -1; } continue; }   // nothing drawn yet for whoever is shown now
+    if(el._v !== C.v){ const g = el.getContext("2d"); g.clearRect(0, 0, el.width, el.height); g.drawImage(C.cv, 0, 0, el.width, el.height); el._v = C.v; } } }
 function loop(t){
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = Math.max(last, t);   // (the first frame can report a time from before the world was built)
   if(DEV.sim){ requestAnimationFrame(loop); return; }                       // the balance test runs the game on its own
   update(dt); updHUD(dt); hoverFrame(dt); if(running) drawMinimap(); if(!$("bigmap").hidden) drawBigMap(); { const far = Math.max(60, scene.fog.far + 12); if(Math.abs(camera.far - far) > 2){ camera.far = far; camera.updateProjectionMatrix(); } }   // nothing past the fog is drawn
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); portraits();
   frames++; fpsT += dt; if(fpsT > 1){ fpsEl.textContent = frames + " fps"; frames = 0; fpsT = 0; }
   requestAnimationFrame(loop);
 }

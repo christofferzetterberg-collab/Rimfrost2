@@ -32,6 +32,40 @@
   .slot.proc{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a,0 0 12px 3px rgba(255,224,138,.85);animation:slotproc 0.9s ease-in-out infinite}
   @keyframes slotproc{50%{box-shadow:0 0 0 1px #fff2b0,0 0 18px 6px rgba(255,224,138,1)}}
   #tframe.elite,#tframe.rare,#tframe.boss{border-width:2px}
+  /* unit frames: stone and frost, with a live portrait */
+  .frame.uf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:auto;padding:7px 12px 7px 7px;border:1px solid #56646e;border-radius:12px;
+    background:linear-gradient(180deg,rgba(44,54,62,.95),rgba(18,24,29,.95) 60%,rgba(12,17,21,.95));box-shadow:inset 0 1px 0 rgba(200,236,255,.28),inset 0 -3px 8px rgba(0,0,0,.55),0 4px 14px rgba(0,0,0,.5)}
+  .frame.uf::after{content:"";position:absolute;left:14px;right:14px;top:-1px;height:7px;pointer-events:none;opacity:.85;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='7'%3E%3Cpath d='M0 0h40v1.5l-3 1-2 4.5-2-4.5-5 1.2-1.5 3-1.5-3-6 .8-2.5 4-2.5-4-6 .6-1.5 2.4L4 2.3 0 1.5z' fill='%23d8f0ff' fill-opacity='.8'/%3E%3C/svg%3E") repeat-x;filter:drop-shadow(0 0 2px rgba(160,220,255,.6))}
+  #pframe.uf,#tframe.uf{width:262px;box-sizing:border-box} .uf .ufb{flex:1;min-width:0}
+  .uf .n{align-items:baseline;gap:8px} .uf .n span:first-child{font:800 15px 'Alegreya Sans',sans-serif;letter-spacing:.02em;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #plvl,#tlvl{display:none}
+  .por{position:relative;flex:none;width:58px;height:58px;border-radius:50%;border:4px solid transparent;
+    background:radial-gradient(circle at 50% 30%,#3a5a6c,#16232c 62%,#0a1014) padding-box,conic-gradient(from 20deg,#8d98a1,#4b545b,#9aa5ad,#3d454b,#7e8a93,#4b545b,#8d98a1) border-box;
+    box-shadow:0 0 0 1px #1a2126,0 0 10px rgba(140,210,255,.35),inset 0 0 10px rgba(0,0,0,.75)}
+  .por canvas{width:100%;height:100%;border-radius:50%;display:block}
+  .por::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg fill='%23e4f6ff' fill-opacity='.9'%3E%3Cpath d='M14 22l6-2-2 6zM9 34l7 1-5 4zM22 12l4 4-6 1zM33 6l2 6-5-2zM46 5l-1 6 5-3z'/%3E%3C/g%3E%3C/svg%3E") no-repeat;filter:drop-shadow(0 0 2px rgba(170,225,255,.8))}
+  .por.sm{width:34px;height:34px;border-width:3px} .por.xs{width:36px;height:36px;border-width:3px} .por.sm::after,.por.xs::after{inset:-5px}
+  .lvb{position:absolute;left:-9px;bottom:-7px;min-width:24px;height:24px;padding:0 3px;box-sizing:border-box;border-radius:12px;display:grid;place-items:center;font:800 12px 'Alegreya Sans',sans-serif;color:#e8f6ff;
+    background:radial-gradient(circle at 50% 35%,#34495a,#111a20);border:2px solid #8d98a1;box-shadow:0 0 6px rgba(140,210,255,.5),0 2px 4px rgba(0,0,0,.6);text-shadow:0 1px 2px #000;z-index:1}
+  /* bars: glass tubes with a shine */
+  .uf .bar,.pmem .bar{height:15px;border-radius:8px;border:1px solid rgba(150,205,235,.38);background:linear-gradient(#070b0e,#18222a);box-shadow:inset 0 2px 4px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.4);margin-top:4px}
+  .uf .bar i,.pmem .bar i{border-radius:8px;transition:width .15s ease-out}
+  .uf .bar i::after,.pmem .bar i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.08) 45%,rgba(0,0,0,.22));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+  .uf .bar b{z-index:1;font-weight:800;line-height:15px;font-size:11px}
+  .uf .bar.res{height:11px;margin-top:3px} .uf .bar.res b{line-height:11px;font-size:9.5px}
+  #pframe .bar:not(.res) i{background:#3fbf5a}
+  #ppet{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-top:2px;padding:5px 0 0 6px;border-top:1px solid rgba(150,205,235,.18)} #ppet[hidden]{display:none} #ppet .ufb{min-width:0}
+  #tframe.uf{flex-direction:row-reverse;padding:7px 7px 7px 12px} #tframe .lvb{left:auto;right:-9px}
+  #tframe.elite .por{background:radial-gradient(circle at 50% 30%,#4a4630,#1c1a10 62%,#0e0c06) padding-box,conic-gradient(from 20deg,#ffe08a,#9a6e20,#ffe9a8,#7a5418,#e8c060,#9a6e20,#ffe08a) border-box}
+  #tframe.rare .por{background:radial-gradient(circle at 50% 30%,#3e4a54,#151c22 62%,#0a0e12) padding-box,conic-gradient(from 20deg,#f4f8fa,#8a96a0,#ffffff,#6a7680,#d8e0e6,#8a96a0,#f4f8fa) border-box}
+  #tframe.boss .por{background:radial-gradient(circle at 50% 30%,#4a2420,#1c0c0a 62%,#0e0606) padding-box,conic-gradient(from 20deg,#ff7a5a,#8a1a12,#ffa080,#5a0e0a,#e8503e,#8a1a12,#ff7a5a) border-box}
+  .pmem{display:flex;align-items:center;gap:8px;padding:5px 9px 5px 5px!important;border-radius:10px!important;border:1px solid #4a5862!important;background:linear-gradient(180deg,rgba(40,50,58,.93),rgba(14,19,24,.93))!important;box-shadow:inset 0 1px 0 rgba(200,236,255,.2),0 3px 8px rgba(0,0,0,.45)}
+  .pmem.sel{border-color:#7fc4ff!important;box-shadow:inset 0 0 0 1px #7fc4ff,0 0 10px rgba(127,196,255,.45)!important}
+  .pmem .ufb{flex:1;min-width:0} .pmem .bar{height:11px} .pmem .bar.rs{height:7px;margin-top:3px}
+  .pmem.dead .por canvas,#pframe.dead .por canvas,#tframe.dead .por canvas{filter:grayscale(1) brightness(.6)}
+
   #tframe.elite{border-color:#d8b04a;box-shadow:0 0 0 1px #5a3e10,0 0 12px rgba(216,176,74,.55)}
   #tframe.rare{border-color:#c8d4de;box-shadow:0 0 0 1px #3a4652,0 0 12px rgba(200,212,222,.5)}
   #tframe.boss{border-color:#d0443a;box-shadow:0 0 0 1px #4a0e0a,0 0 14px rgba(220,60,50,.7);animation:bossglow 1.8s ease-in-out infinite}
@@ -212,7 +246,7 @@
   .aura{position:relative;width:26px;height:26px} .aura img{width:26px;height:26px;border-radius:4px;border:1px solid #6a9a5a;display:block} .aura.bad img{border-color:#c0443a}
   .aura b{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:10.5px;text-shadow:0 0 2px #000,0 1px 2px #000}
   .frame,#mini,#barwrap,#tracker,#log{z-index:2}
-  #party,#botparty{position:absolute;left:12px;top:150px;width:220px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:2}
+  #party,#botparty{position:absolute;left:12px;top:150px;width:262px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:2}
   .pmem{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer} .pmem.sel{border-color:#7fc4ff;box-shadow:0 0 0 1px #7fc4ff inset}
   .pmem .n{display:flex;justify-content:space-between;font-size:12.5px} .pmem .n span{color:var(--mute);font-size:11.5px} .pmem .bar{height:11px;margin-top:3px} .pmem .bar b{font-size:9.5px;line-height:11px}
   .plate.sign span{color:#f2ead8;font:italic 700 12px 'Alegreya Sans'}
@@ -234,7 +268,7 @@
   #loadtxt{font:15px 'Alegreya Sans',sans-serif;color:var(--mute)}
 </style>
 <!-- VERSION: bump the ?v= numbers when the game changes, so browsers always load the newest files -->
-<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261130g", "./src/dungeon.js": "./src/dungeon.js?v=20261130g", "./src/dev.js": "./src/dev.js?v=20261130g", "./src/clock.js": "./src/clock.js?v=20261130g", "./src/coop.js": "./src/coop.js?v=20261130g", "./src/content.js": "./src/content.js?v=20261130g", "./src/engine.js": "./src/engine.js?v=20261130g", "./src/items.js": "./src/items.js?v=20261130g", "./src/keys.js": "./src/keys.js?v=20261130g", "./src/main.js": "./src/main.js?v=20261130g", "./src/models.js": "./src/models.js?v=20261130g", "./src/nav.js": "./src/nav.js?v=20261130g", "./src/quests.js": "./src/quests.js?v=20261130g", "./src/rimdata.js": "./src/rimdata.js?v=20261130g", "./src/state.js": "./src/state.js?v=20261130g", "./src/util.js": "./src/util.js?v=20261130g", "./src/world.js": "./src/world.js?v=20261130g", "./src/worlddata.js": "./src/worlddata.js?v=20261130g", "./src/mobs.js": "./src/mobs.js?v=20261130g", "./src/dgmech.js": "./src/dgmech.js?v=20261130g", "./src/avatar.js": "./src/avatar.js?v=20261130g", "./src/glb.js": "./src/glb.js?v=20261130g", "./src/beasts.js": "./src/beasts.js?v=20261130g", "./src/nature.js": "./src/nature.js?v=20261130g", "./src/buildings.js": "./src/buildings.js?v=20261130g", "./src/dgkit.js": "./src/dgkit.js?v=20261130g", "./src/account.js": "./src/account.js?v=20261130g" } }</script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js?v=20261130i", "./src/dungeon.js": "./src/dungeon.js?v=20261130i", "./src/dev.js": "./src/dev.js?v=20261130i", "./src/clock.js": "./src/clock.js?v=20261130i", "./src/coop.js": "./src/coop.js?v=20261130i", "./src/content.js": "./src/content.js?v=20261130i", "./src/engine.js": "./src/engine.js?v=20261130i", "./src/items.js": "./src/items.js?v=20261130i", "./src/keys.js": "./src/keys.js?v=20261130i", "./src/main.js": "./src/main.js?v=20261130i", "./src/models.js": "./src/models.js?v=20261130i", "./src/nav.js": "./src/nav.js?v=20261130i", "./src/quests.js": "./src/quests.js?v=20261130i", "./src/rimdata.js": "./src/rimdata.js?v=20261130i", "./src/state.js": "./src/state.js?v=20261130i", "./src/util.js": "./src/util.js?v=20261130i", "./src/world.js": "./src/world.js?v=20261130i", "./src/worlddata.js": "./src/worlddata.js?v=20261130i", "./src/mobs.js": "./src/mobs.js?v=20261130i", "./src/dgmech.js": "./src/dgmech.js?v=20261130i", "./src/avatar.js": "./src/avatar.js?v=20261130i", "./src/glb.js": "./src/glb.js?v=20261130i", "./src/beasts.js": "./src/beasts.js?v=20261130i", "./src/nature.js": "./src/nature.js?v=20261130i", "./src/buildings.js": "./src/buildings.js?v=20261130i", "./src/dgkit.js": "./src/dgkit.js?v=20261130i", "./src/account.js": "./src/account.js?v=20261130i" } }</script>
 <script>
   // if something goes wrong while the game starts, show the error instead of a stuck loading screen
   addEventListener("error", e => { const l = document.getElementById("load"); if(l && !l.hidden) l.innerHTML = `<div style="font:15px sans-serif;color:#ff8a7a;max-width:640px;text-align:center">Rimfrost 2 could not start:<br><br>${e.message}<br><small>${(e.filename || "").split("/").pop()} line ${e.lineno}</small><br><br>Try reloading with Ctrl+F5 (Cmd+Shift+R on a Mac).</div>`; });
@@ -243,9 +277,9 @@
 <body>
 <div id="load"><div class="lbox">Rimfrost 2<div id="loadbar"><i></i></div><div id="loadtxt">Loading…</div></div></div>
 <div id="hud">
-  <div class="frame" id="pframe"><div class="n"><span id="pname">Adventurer</span><span id="plvl">Level 1</span></div><div class="bar"><i id="phpi" style="width:100%"></i><b id="phpt"></b></div><div class="bar res"><i id="presi"></i><b id="prest"></b></div><div id="pcp"></div><div class="auras" id="pbuffs"></div><div id="ppet" hidden><div class="n"><span id="ppetn"></span><span id="ppetm"></span></div><div class="bar"><i id="ppethi"></i><b id="ppetht"></b></div><div class="bar res"><i id="ppetri"></i><b id="ppetrt"></b></div><div class="auras" id="ppetb"></div></div></div>
+  <div class="frame uf" id="pframe"><div class="por"><canvas width="96" height="96" data-por="me"></canvas><b class="lvb" id="plvb">1</b></div><div class="ufb"><div class="n"><span id="pname">Adventurer</span><span id="plvl">Level 1</span></div><div class="bar"><i id="phpi" style="width:100%"></i><b id="phpt"></b></div><div class="bar res"><i id="presi"></i><b id="prest"></b></div><div id="pcp"></div><div class="auras" id="pbuffs"></div></div><div id="ppet" hidden><div class="por sm"><canvas width="96" height="96" data-por="pet"></canvas></div><div class="ufb"><div class="n"><span id="ppetn"></span><span id="ppetm"></span></div><div class="bar"><i id="ppethi"></i><b id="ppetht"></b></div><div class="bar res"><i id="ppetri"></i><b id="ppetrt"></b></div><div class="auras" id="ppetb"></div></div></div></div>
   <div id="party"></div><div id="botparty"></div>
-  <div class="frame" id="tframe" hidden><div class="n"><span id="tname"></span><span id="tlvl"></span></div><div class="bar"><i id="thpi"></i><b id="thpt"></b></div><div class="s" id="tstate"></div><div class="auras" id="tauras"></div></div>
+  <div class="frame uf" id="tframe" hidden><div class="por"><canvas width="96" height="96" data-por="t"></canvas><b class="lvb" id="tlvb"></b></div><div class="ufb"><div class="n"><span id="tname"></span><span id="tlvl"></span></div><div class="bar"><i id="thpi"></i><b id="thpt"></b></div><div class="s" id="tstate"></div><div class="auras" id="tauras"></div></div></div>
   <div id="mini"><canvas id="minimap" width="180" height="180"></canvas><div id="zone"></div><div id="clock"></div></div>
   <div id="banner"></div><div id="procs"></div>
   <div id="log"></div>
@@ -283,7 +317,7 @@
 <div id="petcast" hidden><i></i></div>
 <div id="rezask" hidden><span></span><button id="rezyes">Accept</button><button id="rezno" class="no">Decline</button></div>
 <div id="dead" hidden><div class="box"><h2>You are dead</h2><button id="revive">Release Spirit</button> <button id="wotd" hidden>Will of the Dead</button></div></div>
-<script type="module" src="./src/main.js?v=20261130g"></script>
+<script type="module" src="./src/main.js?v=20261130i"></script>
 <button id="newver" hidden>A new version of Rimfrost 2 is available – click to update</button>
 <script>
 // a newer version on the server: offer to load it (the version is the ?v= on main.js)

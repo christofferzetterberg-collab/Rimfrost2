@@ -3,6 +3,9 @@
 ## v0.53.1
 
 ### New
+- **Unit frames:** Your frame, your target, your pet and your group have a new stone-and-frost look with glass health and resource bars.
+  - Each frame shows a live portrait of the character's or monster's face, with the level on a badge.
+  - Elite, rare and boss targets have a gold, silver or red portrait ring.
 - **Update notice:** When a new version is available, a bar at the bottom of the screen says so. Click it to load the new version.
 - **Quest items:** A banner over your character shows the item and your progress, for example "Meadow Bloom 4/5".
 - **Channeling:** Spells that work on a target show a beam between you and it: Drain Life, Health Funnel and Mend Pet.
